@@ -114,6 +114,11 @@ Dados, pesos e resultados ficam **fora** do repositório, numa pasta de trabalho
 - TOMMASINO, C.; RUSSO, C.; RINALDI, A. M. NuLite: lightweight and fast model for nuclei
   instance segmentation and classification. *Biomedical Signal Processing and Control*, 2026.
 
+## Licença
+
+O código está sob a licença MIT (arquivo [`LICENSE`](LICENSE)). A licença vale só para o código:
+as lâminas, as imagens e os rótulos não fazem parte do repositório.
+
 ## Como citar
 
 LUCAS, V. S. S. W. *Segmentação, Contagem e Classificação de Núcleos Celulares de Imagens
