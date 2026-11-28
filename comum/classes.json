@@ -1,0 +1,78 @@
+{
+  "_descricao": "Classes do ramo de classificacao (NC) no ajuste fino. 0 e o fundo. NA e classe prevista, para a ferramenta separar os nucleos nao analisaveis; na avaliacao das anomalias os nucleos que a especialista marcou como NA ficam de fora.",
+  "classes": {
+    "0": {
+      "codigo": "fundo",
+      "nome": "Fundo"
+    },
+    "1": {
+      "codigo": "OA",
+      "nome": "Outras alterações ou normal"
+    },
+    "2": {
+      "codigo": "NA",
+      "nome": "Não analisar"
+    },
+    "3": {
+      "codigo": "PN",
+      "nome": "Picnose"
+    },
+    "4": {
+      "codigo": "CL",
+      "nome": "Cariólise"
+    },
+    "5": {
+      "codigo": "CR",
+      "nome": "Cariorrexe"
+    },
+    "6": {
+      "codigo": "BN",
+      "nome": "Célula binucleada"
+    },
+    "7": {
+      "codigo": "BR",
+      "nome": "Broto nuclear"
+    },
+    "8": {
+      "codigo": "MN",
+      "nome": "Micronúcleo"
+    }
+  },
+  "anomalias": [
+    "PN",
+    "CL",
+    "CR",
+    "BN",
+    "BR",
+    "MN"
+  ],
+  "mpp_modelo": 0.25,
+  "mpp_laminas": {
+    "9L": 0.136905,
+    "13NF": 0.136905,
+    "5L": 0.2505
+  },
+  "configuracoes": {
+    "c1": {
+      "treino": [
+        "9L",
+        "13NF"
+      ],
+      "teste": "5L",
+      "o_que_mede": "lamina nova, de outro scanner"
+    },
+    "c2": {
+      "treino": [
+        "9L",
+        "5L"
+      ],
+      "teste": "13NF",
+      "o_que_mede": "lamina nova, do mesmo scanner da 9L"
+    }
+  },
+  "validacao": {
+    "fracao": 0.2,
+    "semente": 42,
+    "unidade": "campo (patch) das laminas de treino, sorteado por lamina"
+  }
+}

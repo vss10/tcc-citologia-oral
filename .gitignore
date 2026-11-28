@@ -1,0 +1,41 @@
+# Dados de pacientes, rótulos, pesos e resultados nunca entram no repositório
+dados/
+resultados/
+pesos/
+modelos/
+execucoes/
+saidas/
+*.svs
+*.ndpi
+*.mrxs
+*.tif
+*.tiff
+*.png
+*.jpg
+*.jpeg
+*.npy
+*.npz
+*.pth
+*.pt
+*.ckpt
+*.geojson
+*.zip
+*.csv
+*.pdf
+lote_*.html
+
+# Arquivos locais da ferramenta (caminhos desta máquina)
+7_ferramenta/ferramenta/config_local.yaml
+7_ferramenta/python_local.txt
+
+# Python e ferramentas
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+wandb/
+logs/
+*.log
+.vscode/
+.idea/
