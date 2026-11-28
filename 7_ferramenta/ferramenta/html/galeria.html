@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Galeria de revisão · __TITULO__</title>
+<style>__ESTILO__</style>
+</head>
+<body class="galeria">
+__ICONES__
+<header class="g-barra"><div class="dentro">
+  <a class="botao fantasma icone-so" id="voltar" href="resumo.html" aria-label="Voltar ao resultado" title="Voltar ao resultado"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg></a>
+  <div class="titulo"><h1>Galeria de revisão</h1><span id="subtitulo"></span></div>
+  <div class="segmentado" role="tablist" aria-label="Mostrar" id="mostrar"></div>
+  <select id="filtro" aria-label="Categoria"></select>
+  <select id="ordem" aria-label="Ordem">
+    <option value="cat">Agrupar por categoria</option>
+    <option value="pos">Posição na lâmina</option>
+  </select>
+  <div class="revisados"><span id="cont"></span><div class="barra"><div id="barra-rev" style="width:0"></div></div></div>
+  <span class="salvo" id="salvo" aria-live="polite"></span>
+  <button type="button" class="botao primario" id="concluir"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Concluir revisão</button>
+  <details class="menu" id="menu"><summary class="botao secundario icone-so" aria-label="Mais opções" title="Mais opções"><svg class="icone" aria-hidden="true"><use href="#i-mais"/></svg></summary><div>
+    <button type="button" id="bt-nome"><svg class="icone" aria-hidden="true"><use href="#i-pessoa"/></svg>Nome da revisora</button>
+    <button type="button" id="exportar"><svg class="icone" aria-hidden="true"><use href="#i-download"/></svg>Salvar revisão (CSV)</button>
+    <button type="button" id="limpar" class="perigo"><svg class="icone" aria-hidden="true"><use href="#i-lixeira"/></svg>Apagar revisão</button>
+  </div></details>
+</div></header>
+<div id="avisos" style="max-width:1480px;margin:0 auto;padding:12px 24px 0"></div>
+<main class="g-grade" id="grade"></main>
+
+<button type="button" class="botao secundario atalhos" id="bt-atalhos" style="box-shadow:var(--sombra-2)"><svg class="icone" aria-hidden="true"><use href="#i-teclado"/></svg>Atalhos <kbd>?</kbd></button>
+<div class="painel-atalhos" id="painel-atalhos" hidden>
+  <b>Atalhos de teclado</b>
+  <dl>
+    <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></dt><dd>andar entre as imagens</dd>
+    <dt><kbd>1</kbd> ou <kbd>S</kbd></dt><dd>Sim (confirma)</dd>
+    <dt><kbd>2</kbd> ou <kbd>N</kbd></dt><dd>Não (não confirma)</dd>
+    <dt><kbd>0</kbd></dt><dd>desfaz a marcação</dd>
+    <dt><kbd>Espaço</kbd></dt><dd>mostra/oculta o contorno</dd>
+    <dt><kbd>Enter</kbd></dt><dd>amplia / fecha a ampliação</dd>
+    <dt><kbd>Esc</kbd></dt><dd>fecha a ampliação</dd>
+  </dl>
+  <p class="nota">Cada imagem mostra __JANELA__ × __JANELA__ µm em volta do núcleo.</p>
+</div>
+
+<div class="modal" id="amplo" hidden role="dialog" aria-modal="true" aria-labelledby="amplo-pergunta">
+  <div class="caixa">
+    <button type="button" class="botao fantasma icone-so fechar" id="fechar" aria-label="Fechar" title="Fechar (Esc)"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg></button>
+    <div class="quadro"><img id="amplo-img" alt=""><svg id="amplo-svg" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+    <div class="lado">
+      <div id="amplo-cls"></div>
+      <div class="pergunta-grande" id="amplo-pergunta"></div>
+      <div class="sn grande" id="amplo-sn">
+        <button type="button" class="sim" data-v="sim"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Sim</button>
+        <button type="button" class="nao" data-v="nao"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg>Não</button>
+      </div>
+      <table class="chave compacta"><tbody id="amplo-medidas"></tbody></table>
+      <details class="qupath"><summary>Para o QuPath</summary>
+        <p id="amplo-pos" style="margin:6px 0"></p>
+        <button type="button" class="botao secundario pequeno" id="copiar-qupath"><svg class="icone" aria-hidden="true"><use href="#i-copiar"/></svg>Copiar comando do QuPath</button>
+      </details>
+      <div class="nav">
+        <button type="button" class="botao secundario" id="anterior"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>Anterior</button>
+        <button type="button" class="botao secundario" id="proximo">Próximo<svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg></button>
+        <button type="button" class="botao fantasma" id="fechar2">Fechar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<dialog class="dialogo" id="dlg-nome"><form method="dialog">
+  <h2>Seu nome</h2>
+  <p class="suave">Aparece no relatório como responsável pela revisão. É pedido só uma vez.</p>
+  <input type="text" id="nome-revisora" maxlength="80" autocomplete="name" aria-label="Seu nome">
+  <div class="acoes"><button value="cancelar" class="botao secundario">Agora não</button><button value="ok" class="botao primario">Salvar</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="sr-only" aria-live="polite" id="anuncio"></div>
+
+<script>
+const D = __DADOS__;
+const ITENS = D.itens, LADO = D.lado, CLASSIFICA = D.classifica;
+const ONLINE = /^https?:/.test(location.protocol);
+const ID = ONLINE ? decodeURIComponent(location.pathname.split('/')[2] || D.chave) : D.chave;
+const CHAVE = 'galeria_' + D.chave;
+const $ = id => document.getElementById(id);
+const POR_ID = {}; ITENS.forEach(it => { POR_ID[it.id] = it; });
+
+let marcas = {}, datas = {}, revisor = '', concluida = false, atualizadoLocal = '';
+let visiveis = [], foco = 0, mostrar = 'todos', salvarTimer = null, servidorOk = ONLINE;
+
+/* ------------------------------------------------------------ dados guardados */
+function lerLocal() {
+  try {
+    const l = JSON.parse(localStorage.getItem(CHAVE) || 'null');
+    if (l && l.marcas) { marcas = l.marcas; datas = l.datas || {}; atualizadoLocal = l.atualizado || ''; }
+    else if (l && typeof l === 'object') { marcas = l; }            // formato antigo: só as marcas
+  } catch (e) {}
+  try { revisor = localStorage.getItem('galeria_revisor') || ''; } catch (e) {}
+}
+function gravarLocal() {
+  atualizadoLocal = new Date().toISOString();
+  try { localStorage.setItem(CHAVE, JSON.stringify({ marcas, datas, atualizado: atualizadoLocal })); } catch (e) {}
+}
+function agoraIso() {
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds());
+}
+async function carregarServidor() {
+  if (!ONLINE) return;
+  try {
+    const r = await fetch('/api/execucoes/' + encodeURIComponent(ID) + '/revisao');
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d || !d.marcas) { if (Object.keys(marcas).length) salvar(); return; }
+    const local = Object.keys(marcas).length;
+    // o servidor vale, salvo se este navegador tem marcações mais novas ainda não gravadas
+    if (!local || !atualizadoLocal || (d.atualizado && new Date(d.atualizado) >= new Date(atualizadoLocal))) {
+      marcas = d.marcas; datas = d.datas || {}; gravarLocal();
+    } else { salvar(); }
+    if (d.revisor && !revisor) { revisor = d.revisor; try { localStorage.setItem('galeria_revisor', revisor); } catch (e) {} }
+    concluida = !!d.concluida;
+  } catch (e) { servidorOk = false; }
+}
+function estadoSalvo(ok, texto) {
+  const s = $('salvo');
+  s.className = 'salvo' + (ok ? '' : ' erro');
+  s.innerHTML = (ok ? '<svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>' :
+                      '<svg class="icone" aria-hidden="true"><use href="#i-alerta"/></svg>') + texto;
+}
+function salvar() {
+  gravarLocal();
+  if (!ONLINE) return;
+  clearTimeout(salvarTimer);
+  estadoSalvo(true, 'Salvando…');
+  salvarTimer = setTimeout(async () => {
+    try {
+      const r = await fetch('/api/execucoes/' + encodeURIComponent(ID) + '/revisao', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ revisor, marcas, datas }) });
+      if (!r.ok) throw new Error(textoErro(await r.json().catch(() => ({})), r.status));
+      const d = await r.json(); concluida = !!d.concluida; servidorOk = true;
+      estadoSalvo(true, 'Salvo na pasta da análise'); atualizarConcluir();
+    } catch (e) {
+      servidorOk = false;
+      estadoSalvo(false, 'Não salvo: a ferramenta está fechada. A revisão fica guardada neste navegador.');
+    }
+  }, 400);
+}
+
+function textoErro(corpo, status) {
+  const d = corpo && corpo.detail;
+  if (d && typeof d === 'object') return (d.titulo ? d.titulo + '. ' : '') + (d.texto || '');
+  return d || ('Erro ' + status + '. Tente de novo.');
+}
+
+/* ------------------------------------------------------------ textos */
+function nome(cls) { return D.nomes[cls] || cls; }
+function pergunta(cls) {
+  if (!CLASSIFICA || cls === 'sem classe') return 'Contorno correto?';
+  if (cls === 'NA') return 'Não analisável?';
+  const n = nome(cls); return 'É ' + n.charAt(0).toLowerCase() + n.slice(1) + '?';
+}
+function fmt(v, c) { return v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c }); }
+function esc(t) { return String(t === null || t === undefined ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function ic(n) { return '<svg class="icone" aria-hidden="true"><use href="#i-' + n + '"/></svg>'; }
+function chip(cls, comNome) {
+  const rot = cls === 'sem classe' ? 'Núcleo' : cls;
+  return '<span class="cls" style="--c:' + (D.cores[cls] || '#8a94a6') + '"><span class="chip"></span>' + esc(rot) +
+    (comNome && cls !== 'sem classe' ? ' <span class="nome">' + esc(nome(cls)) + '</span>' : '') + '</span>';
+}
+
+/* ------------------------------------------------------------ barra: filtros */
+const porClasse = {};
+ITENS.forEach(it => { porClasse[it.cls] = (porClasse[it.cls] || 0) + 1; });
+const ordemCls = D.ordem.filter(c => porClasse[c]).concat(Object.keys(porClasse).filter(c => D.ordem.indexOf(c) < 0));
+$('filtro').innerHTML = '<option value="">Todas as categorias (' + ITENS.length + ')</option>' +
+  ordemCls.map(c => '<option value="' + esc(c) + '">' + (c === 'sem classe' ? 'Núcleos' : esc(c) + ' – ' + esc(nome(c))) +
+    (c === 'NA' ? ' (amostra de ' + porClasse[c] + ')' : ' (' + porClasse[c] + ')') + '</option>').join('');
+if (!CLASSIFICA) { $('ordem').value = 'pos'; $('filtro').hidden = true; }
+$('subtitulo').innerHTML = esc(D.arquivo) + ' · ' + esc(D.modelo) + ' · ' + ic('escudo') + ' estimativas do modelo: conferir';
+$('subtitulo').title = D.aviso;
+$('voltar').href = ONLINE ? '/execucao/' + encodeURIComponent(ID) : 'resumo.html';
+['filtro', 'ordem'].forEach(id => $(id).addEventListener('change', () => { foco = 0; montar(); }));
+
+function desenharMostrar() {
+  const n = ITENS.length, sim = ITENS.filter(it => marcas[it.id] === 'sim').length,
+        nao = ITENS.filter(it => marcas[it.id] === 'nao').length;
+  const opc = [['todos', 'Todas ' + n], ['pend', 'Pendentes ' + (n - sim - nao)],
+               ['sim', ic('check') + sim], ['nao', ic('x') + nao]];
+  $('mostrar').innerHTML = opc.map(o => '<button type="button" role="tab" data-v="' + o[0] + '" aria-selected="' + (mostrar === o[0]) + '"' +
+    (o[0] === 'sim' ? ' title="Confirmadas"' : o[0] === 'nao' ? ' title="Não confirmadas"' : '') + '>' + o[1] + '</button>').join('');
+  $('mostrar').querySelectorAll('button').forEach(b => b.onclick = () => { mostrar = b.dataset.v; foco = 0; montar(); });
+  const rev = sim + nao;
+  $('cont').innerHTML = '<b>' + rev + '</b> de ' + n + ' revisadas';
+  $('barra-rev').style.width = (n ? 100 * rev / n : 0) + '%';
+}
+function atualizarConcluir() {
+  const b = $('concluir');
+  b.className = 'botao ' + (concluida ? 'ok' : 'primario');
+  b.innerHTML = ic('check') + (concluida ? 'Revisão concluída' : 'Concluir revisão');
+  b.title = concluida ? 'A revisão já está no relatório. Clique de novo se mudar alguma marcação.' : 'Leva a revisão ao relatório (PDF)';
+}
+
+/* ------------------------------------------------------------ grade */
+function poligonos(svg, it) {
+  const pts = it.pol.map(q => q[0] + ',' + q[1]).join(' ');
+  svg.setAttribute('viewBox', '0 0 ' + LADO + ' ' + LADO);
+  svg.style.setProperty('--c', D.cores[it.cls] || '#ffd400');
+  svg.innerHTML = '<polygon class="contorno-halo" points="' + pts + '"/><polygon class="contorno" points="' + pts + '"/>';
+}
+function cartao(it, k) {
+  const d = document.createElement('article');
+  d.className = 'g-cartao'; d.id = 'c_' + it.id; d.style.setProperty('--c', D.cores[it.cls] || '#ffd400');
+  const prob = CLASSIFICA && it.p !== null ? '<span class="prob" title="Pontuação do modelo para esta categoria (0 a 1). Não é probabilidade de diagnóstico.">' + fmt(it.p, 2) + '</span>' :
+    '<span class="prob mono" title="Identificador do núcleo">' + esc(it.id) + '</span>';
+  d.innerHTML = '<div class="quadro" title="Clique para ampliar"><img loading="lazy" alt="Núcleo ' + esc(it.id) + '" src="data:image/jpeg;base64,' + it.img + '">' +
+    '<svg preserveAspectRatio="none" aria-hidden="true"></svg>' +
+    '<span class="marca-rev s">' + ic('check') + (CLASSIFICA ? 'Confirmado' : 'Correto') + '</span>' +
+    '<span class="marca-rev n">' + ic('x') + (CLASSIFICA ? 'Não confirmado' : 'Incorreto') + '</span></div>' +
+    '<div class="rodape">' + chip(it.cls, true) + prob +
+    '<div class="pergunta"><span>' + esc(pergunta(it.cls)) + '</span><div class="sn">' +
+    '<button type="button" class="sim" data-v="sim" aria-pressed="false">Sim</button>' +
+    '<button type="button" class="nao" data-v="nao" aria-pressed="false">Não</button></div></div></div>';
+  poligonos(d.querySelector('svg'), it);
+  d.querySelector('.quadro').onclick = () => { foco = k; destacar(); ampliar(); };
+  d.onclick = e => { if (!e.target.closest('button') && !e.target.closest('.quadro')) { foco = k; destacar(); } };
+  d.querySelectorAll('.sn button').forEach(b => b.onclick = e => {
+    e.stopPropagation(); foco = k; destacar(); marcar(marcas[it.id] === b.dataset.v ? null : b.dataset.v, false);
+  });
+  pintar(d, it);
+  return d;
+}
+function montar() {
+  const f = $('filtro').value, ordem = $('ordem').value;
+  let lista = ITENS.filter(it => (!f || it.cls === f) &&
+    (mostrar === 'todos' || (mostrar === 'pend' ? !marcas[it.id] : marcas[it.id] === mostrar)));
+  const pos = (a, b) => a.y - b.y || a.x - b.x;
+  const g = $('grade'); g.innerHTML = '';
+  if (ordem === 'pos') { lista.sort(pos); visiveis = lista; }
+  else {
+    visiveis = [];
+    ordemCls.forEach(c => {
+      const grupo = lista.filter(it => it.cls === c).sort((a, b) => (b.p || 0) - (a.p || 0) || pos(a, b));
+      if (!grupo.length) return;
+      const h = document.createElement('div'); h.className = 'g-grupo';
+      const total = D.candidatos[c];
+      let sub = '';
+      if (c === 'NA') sub = 'amostra de controle: ' + porClasse[c] + ' núcleos classificados como “Não analisar”. Sim = concordar que o núcleo não é analisável.';
+      else if (c === 'sem classe') sub = 'amostra de ' + porClasse[c] + ' núcleos para conferir os contornos (este modelo não classifica)';
+      else sub = porClasse[c] + (total && total > porClasse[c] ? ' de ' + total.toLocaleString('pt-BR') + ' candidatos (os de maior pontuação)' : ' candidato' + (porClasse[c] > 1 ? 's' : '')) + ' · maior pontuação primeiro';
+      h.innerHTML = chip(c, true) + '<small>' + esc(sub) + '</small>';
+      g.appendChild(h);
+      visiveis = visiveis.concat(grupo);
+    });
+  }
+  if (!ITENS.length) {
+    g.innerHTML = '<div class="vazio g-vazio">' + '<svg aria-hidden="true"><use href="#i-vazio"/></svg><b>' +
+      (CLASSIFICA ? 'Nenhum núcleo foi classificado como anomalia nesta análise; não há candidatos para revisar.' :
+                    'Nenhum núcleo foi encontrado nesta análise.') + '</b></div>';
+  } else if (!visiveis.length) {
+    g.innerHTML = '<div class="vazio g-vazio"><svg aria-hidden="true"><use href="#i-vazio"/></svg><b>Nenhuma imagem com estes filtros.</b>' +
+      '<button type="button" class="botao secundario" id="mostrar-todas">Mostrar todas</button></div>';
+    $('mostrar-todas').onclick = () => { mostrar = 'todos'; $('filtro').value = ''; montar(); };
+  }
+  if (ordem === 'pos') visiveis.forEach((it, k) => g.appendChild(cartao(it, k)));
+  else {
+    // insere os cartões depois do cabeçalho de cada grupo
+    let k = 0;
+    [...g.querySelectorAll('.g-grupo')].forEach(h => {
+      const cls = visiveis[k] && visiveis[k].cls;
+      let ancora = h;
+      while (k < visiveis.length && visiveis[k].cls === cls) { const c = cartao(visiveis[k], k); ancora.after(c); ancora = c; k++; }
+    });
+  }
+  foco = Math.max(0, Math.min(foco, visiveis.length - 1));
+  destacar(); desenharMostrar();
+}
+function pintar(d, it) {
+  if (!d) return;
+  const m = marcas[it.id];
+  d.classList.toggle('sim', m === 'sim'); d.classList.toggle('nao', m === 'nao');
+  d.querySelectorAll('.sn button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === m)));
+}
+function destacar(rolar) {
+  document.querySelectorAll('.g-cartao.foco').forEach(e => e.classList.remove('foco'));
+  const it = visiveis[foco]; if (!it) return;
+  const d = $('c_' + it.id); if (!d) return;
+  d.classList.add('foco');
+  if (rolar) d.scrollIntoView({ block: 'nearest' });
+}
+function marcar(v, avancar) {
+  const it = visiveis[foco]; if (!it) return;
+  if (v) { marcas[it.id] = v; datas[it.id] = agoraIso(); } else { delete marcas[it.id]; delete datas[it.id]; }
+  concluida = false; atualizarConcluir();
+  pintar($('c_' + it.id), it); desenharMostrar(); salvar();
+  $('anuncio').textContent = it.id + (v === 'sim' ? ' confirmado' : v === 'nao' ? ' não confirmado' : ' sem marcação');
+  if (v && !revisor) pedirNome();
+  if (aberto()) { if (v && foco < visiveis.length - 1) { foco++; destacar(true); } mostrarAmplo(); }
+  else if (v && avancar !== false && foco < visiveis.length - 1) { foco++; destacar(true); }
+}
+function colunas() {
+  const cs = [...document.querySelectorAll('.g-cartao')];
+  if (cs.length < 2) return 1;
+  const t = cs[0].offsetTop; let k = 0;
+  while (k < cs.length && cs[k].offsetTop === t) k++;
+  return Math.max(1, k);
+}
+
+/* ------------------------------------------------------------ ampliação */
+let antesDoModal = null;
+function aberto() { return !$('amplo').hidden; }
+function mostrarAmplo() {
+  const it = visiveis[foco]; if (!it) return;
+  $('amplo-img').src = 'data:image/jpeg;base64,' + it.img;
+  $('amplo-img').alt = 'Núcleo ' + it.id + ' ampliado';
+  poligonos($('amplo-svg'), it);
+  $('amplo-cls').innerHTML = chip(it.cls, true);
+  $('amplo-pergunta').textContent = pergunta(it.cls);
+  const m = marcas[it.id];
+  $('amplo-sn').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === m)));
+  const med = [];
+  if (CLASSIFICA && it.p !== null) med.push(['Pontuação do modelo (0 a 1)', fmt(it.p, 2)]);
+  med.push(['Área', fmt(it.a, 1) + ' µm²'], ['Circularidade', fmt(it.c, 2)], ['Densidade óptica média', fmt(it.od, 2)],
+           ['Identificador', '<span class="mono">' + esc(it.id) + '</span>'], ['Imagem', (foco + 1) + ' de ' + visiveis.length]);
+  $('amplo-medidas').innerHTML = med.map(x => '<tr><th>' + x[0] + '</th><td>' + x[1] + '</td></tr>').join('');
+  $('amplo-pos').textContent = 'Posição na imagem original: x ' + Math.round(it.x) + ', y ' + Math.round(it.y) +
+    ' pixels (' + fmt(it.xu, 1) + ' × ' + fmt(it.yu, 1) + ' µm).';
+  $('anterior').disabled = foco === 0; $('proximo').disabled = foco >= visiveis.length - 1;
+}
+function ampliar() {
+  if (!visiveis[foco]) return;
+  antesDoModal = document.activeElement;
+  $('amplo').hidden = false; mostrarAmplo(); $('fechar').focus();
+}
+function fecharAmplo() {
+  $('amplo').hidden = true; destacar(true);
+  const it = visiveis[foco]; const d = it && $('c_' + it.id);
+  if (d) { const b = d.querySelector('.sn button'); if (b) b.focus({ preventScroll: true }); }
+  else if (antesDoModal) antesDoModal.focus();
+}
+$('amplo').addEventListener('click', e => { if (e.target === $('amplo')) fecharAmplo(); });
+$('fechar').onclick = fecharAmplo; $('fechar2').onclick = fecharAmplo;
+$('anterior').onclick = () => { if (foco > 0) { foco--; destacar(); mostrarAmplo(); } };
+$('proximo').onclick = () => { if (foco < visiveis.length - 1) { foco++; destacar(); mostrarAmplo(); } };
+$('amplo-sn').querySelectorAll('button').forEach(b => b.onclick = () => {
+  const it = visiveis[foco]; marcar(it && marcas[it.id] === b.dataset.v ? null : b.dataset.v);
+});
+$('copiar-qupath').onclick = () => {
+  const it = visiveis[foco]; if (!it) return;
+  copiar('getCurrentViewer().setCenterPixelLocation(' + Math.round(it.x) + ', ' + Math.round(it.y) + ')');
+};
+// foco preso dentro da ampliação
+$('amplo').addEventListener('keydown', e => {
+  if (e.key !== 'Tab') return;
+  const f = [...$('amplo').querySelectorAll('button:not([disabled]), summary')].filter(x => x.offsetParent);
+  if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+  else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+});
+
+/* ------------------------------------------------------------ nome, concluir, exportar */
+function pedirNome(depois) {
+  const dlg = $('dlg-nome');
+  $('nome-revisora').value = revisor;
+  dlg.onclose = () => {
+    if (dlg.returnValue === 'ok' && $('nome-revisora').value.trim()) {
+      revisor = $('nome-revisora').value.trim();
+      try { localStorage.setItem('galeria_revisor', revisor); } catch (e) {}
+      salvar();
+      if (depois) depois();
+    }
+  };
+  if (!dlg.open) dlg.showModal();
+}
+$('bt-nome').onclick = () => { $('menu').open = false; pedirNome(); };
+async function concluir() {
+  if (!revisor) { pedirNome(concluir); return; }
+  if (!ONLINE) {
+    toast('Para levar a revisão ao relatório, abra a galeria pela ferramenta (botão “Revisar candidatos”). Aqui você pode salvar um CSV no menu ⋯.', 6000);
+    return;
+  }
+  const b = $('concluir'); b.setAttribute('aria-busy', 'true'); b.innerHTML = ic('relogio') + 'Atualizando o relatório…';
+  try {
+    clearTimeout(salvarTimer);
+    const r = await fetch('/api/execucoes/' + encodeURIComponent(ID) + '/revisao/concluir', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisor, marcas, datas }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(textoErro(d, r.status));
+    concluida = true; gravarLocal(); estadoSalvo(true, 'Salvo na pasta da análise');
+    toast('Revisão concluída. O relatório (PDF) foi atualizado com a revisão.', 4000);
+  } catch (e) {
+    toast(e instanceof TypeError ? 'A ferramenta foi fechada. Abra-a de novo pelo ícone “Contagem de núcleos” na Área de Trabalho.' : e.message, 8000);
+    concluida = false;
+  } finally { b.removeAttribute('aria-busy'); atualizarConcluir(); }
+}
+$('concluir').onclick = concluir;
+$('exportar').onclick = () => {
+  $('menu').open = false;
+  if (!revisor) { pedirNome(() => $('exportar').click()); return; }
+  const q = t => '"' + String(t === null || t === undefined ? '' : t).replace(/"/g, '""') + '"';
+  const dec = v => v === null || v === undefined || v === '' ? '' : String(v).replace('.', ',');
+  let csv = 'id;classe_prevista;pontuacao;x_px;y_px;x_um;y_um;marca;revisor;data_revisao\r\n';
+  ITENS.forEach(it => {
+    const m = marcas[it.id];
+    const rot = !m ? '' : CLASSIFICA ? (m === 'sim' ? 'confirmado' : 'nao_confirmado') : (m === 'sim' ? 'contorno_correto' : 'contorno_incorreto');
+    csv += [it.id, it.cls, dec(it.p), dec(it.x), dec(it.y), dec(it.xu), dec(it.yu), rot, q(revisor), datas[it.id] || ''].join(';') + '\r\n';
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = 'revisao_' + D.chave + '.csv';
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+};
+$('limpar').onclick = () => {
+  $('menu').open = false;
+  if (!confirm('Apagar todas as marcações desta galeria? Não é possível desfazer.')) return;
+  marcas = {}; datas = {}; concluida = false; atualizarConcluir(); montar(); salvar();
+};
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('menu').open = false; });
+
+/* ------------------------------------------------------------ utilidades */
+function toast(t, ms) {
+  const e = $('toast'); e.textContent = t; e.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove('on'), ms || 1800);
+}
+function copiar(t) {
+  const reserva = () => {
+    const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select();
+    try { document.execCommand('copy'); toast('Copiado: ' + t); } catch (e) { prompt('Copie:', t); }
+    document.body.removeChild(a);
+  };
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('Copiado: ' + t), reserva); else reserva();
+}
+$('bt-atalhos').onclick = () => { $('painel-atalhos').hidden = !$('painel-atalhos').hidden; };
+
+document.addEventListener('keydown', e => {
+  const t = e.target.tagName;
+  if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA' || $('dlg-nome').open) return;
+  if (e.key === '?') { $('painel-atalhos').hidden = !$('painel-atalhos').hidden; return; }
+  if (aberto()) {
+    if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); fecharAmplo(); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); $('proximo').click(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); $('anterior').click(); return; }
+  } else if (e.key === 'Escape') { $('painel-atalhos').hidden = true; return; }
+  const n = visiveis.length;
+  if (e.key === 'ArrowRight') { e.preventDefault(); foco = Math.min(n - 1, foco + 1); destacar(true); }
+  else if (e.key === 'ArrowLeft') { e.preventDefault(); foco = Math.max(0, foco - 1); destacar(true); }
+  else if (e.key === 'ArrowDown' && !aberto()) { e.preventDefault(); foco = Math.min(n - 1, foco + colunas()); destacar(true); }
+  else if (e.key === 'ArrowUp' && !aberto()) { e.preventDefault(); foco = Math.max(0, foco - colunas()); destacar(true); }
+  else if (e.key === '1' || e.key === 's' || e.key === 'S') marcar('sim');
+  else if (e.key === '2' || e.key === 'n' || e.key === 'N') marcar('nao');
+  else if (e.key === '0' || e.key === 'Delete') marcar(null);
+  else if (e.key === ' ' && t !== 'BUTTON') { e.preventDefault(); document.body.classList.toggle('sem-contorno'); }
+  else if (e.key === 'Enter' && t !== 'BUTTON' && t !== 'A' && t !== 'SUMMARY') { e.preventDefault(); ampliar(); }
+});
+
+/* ------------------------------------------------------------ início */
+(async () => {
+  lerLocal();
+  if (!ONLINE) {
+    $('avisos').innerHTML = '<div class="alerta">' + ic('info') + '<div><b>Galeria aberta fora da ferramenta.</b> As marcações ficam só neste navegador. ' +
+      'Para salvá-las na pasta da análise e levá-las ao relatório, abra a galeria pela ferramenta (botão “Revisar candidatos”).</div></div>';
+  }
+  await carregarServidor();
+  if (ONLINE && servidorOk) estadoSalvo(true, Object.keys(marcas).length ? 'Salvo na pasta da análise' : 'Salva sozinha a cada marcação');
+  atualizarConcluir();
+  montar();
+})();
+</script>
+</body>
+</html>

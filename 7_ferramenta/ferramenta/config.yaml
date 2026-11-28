@@ -1,0 +1,146 @@
+# Configuração da ferramenta de apoio.
+#
+# Os caminhos abaixo são exemplos. Copie este arquivo para config_local.yaml (que fica fora
+# do git e tem prioridade) e troque nele os caminhos marcados com (LAB). Caminhos relativos
+# são resolvidos a partir da pasta do arquivo.
+
+# Onde cada execução grava a sua pasta de resultados (interface web; a CLI usa --saida).
+# Fica fora do repositório: os resultados contêm recortes de imagens de pacientes.
+pasta_execucoes: C:/citologia/resultados          # (LAB)
+
+# auto = GPU se houver, senão CPU. O CellViT/NuLite só roda com GPU (CUDA).
+dispositivo: auto
+
+# Repositórios clonados de cada família (o código de inferência vem deles).
+repos:
+  cellvit: C:/citologia/repos/CellViT              # (LAB)
+  nulite: C:/citologia/repos/NuLite                # (LAB)
+
+# Pasta varrida (com subpastas) em busca de meta.json de modelos ajustados.
+# Cada pasta com meta.json vira um modelo, com o nome da pasta (docs/DESENHO.md).
+pasta_modelos: C:/citologia/modelos/ajustados      # (LAB)
+
+# Modelos fixos, além dos achados por meta.json.
+# Chaves para a página (também aceitas no meta.json de um modelo ajustado):
+#   nome_exibicao      nome que o médico vê na lista
+#   descricao_clinica  uma frase sobre o que o modelo faz
+#   recomendado: true  vem escolhido por padrão e marcado "recomendado"
+#   avancado: true     teste técnico: fica escondido em "Mostrar modelos de teste"
+# Sem essas chaves, a ferramenta deriva o nome da configuração (c1/c2) do meta.json.
+modelos:
+  unet:
+    familia: unet
+    checkpoint: C:/citologia/modelos/unet_ft2.pth  # (LAB)
+    mpp_entrada: 0.136905        # resolução nativa da 9L/13NF, em que a U-Net++ foi ajustada
+    descricao: "U-Net++ do pré-anotador (unet_ft2). Só segmenta; não classifica."
+    nome_exibicao: "Só contorno e contagem (U-Net++, não classifica)"
+    descricao_clinica: "Localiza e contorna os núcleos, sem classificá-los."
+  cellvit256_pannuke:
+    familia: cellvit
+    checkpoint: C:/citologia/repos/CellViT/models/CellViT-256-x40.pth   # (LAB)
+    mpp_entrada: 0.25
+    zero_shot: true              # classes da PanNuke ignoradas: "sem classe"
+    janela_px: 512               # na GTX 1650 (fp32) a janela de 1024 não cabe; (LAB) apague a linha
+    descricao: "CellViT-256 com os pesos da PanNuke, sem ajuste (teste do caminho de código)."
+    nome_exibicao: "Teste técnico: CellViT-256 da PanNuke, sem ajuste"
+    descricao_clinica: "Teste técnico: não usar em lâminas reais (quase não detecta núcleos nesta coloração)."
+    avancado: true
+  cellvit_sam_h_pannuke:
+    familia: cellvit
+    checkpoint: C:/citologia/repos/CellViT/models/CellViT-SAM-H-x40.pth  # (LAB)
+    mpp_entrada: 0.25
+    zero_shot: true
+    descricao: "CellViT-SAM-H com os pesos da PanNuke, sem ajuste. Precisa de GPU com mais de 4 GB."
+    nome_exibicao: "Teste técnico: CellViT-SAM-H da PanNuke, sem ajuste"
+    descricao_clinica: "Teste técnico: não usar em lâminas reais. Precisa de placa de vídeo com mais de 4 GB."
+    avancado: true
+
+# Tamanho do pixel das imagens isoladas (fotos do microscópio ou recortes) e das lâminas
+# cujo arquivo não o informa. A página mostra esta lista em "Microscópio/objetiva ou
+# scanner", mais a opção "Outro (informar µm por pixel)".
+calibracoes:
+  - nome: "Scanner das lâminas 9L e 13NF do estudo"
+    um_por_pixel: 0.136905
+  - nome: "Scanner da lâmina 5L do estudo"
+    um_por_pixel: 0.2505
+  # (LAB) Câmera do microscópio: meça uma vez por objetiva, com lâmina micrométrica
+  # (comprimento conhecido em µm ÷ comprimento em pixels na foto), e acrescente:
+  # - nome: "Microscópio do laboratório + câmera X, objetiva 40×"
+  #   um_por_pixel: 0.000          # valor medido; não use número de outro equipamento
+
+# "Teste rápido" na página (--max-campos na CLI): regiões espalhadas pela lâmina.
+teste_rapido:
+  regioes: 20
+
+# Base mínima das frequências por 1.000 núcleos analisáveis. Abaixo de `minimo`, a
+# frequência não é mostrada ("—"); abaixo de `indicativo`, aparece com a nota "só
+# indicativa". Confirmar os números com a orientadora / o protocolo do ensaio.
+frequencias:
+  minimo: 100
+  indicativo: 1000
+
+# Alerta "Poucos núcleos para a área analisada" (lâminas): aparece quando a média de núcleos
+# por região analisada fica abaixo deste valor. Heurística inicial, a calibrar com lâminas reais.
+alertas:
+  min_nucleos_por_regiao: 0.2
+
+# Grade de campos da lâmina. Cada campo é lido com uma margem em volta; ficam os
+# núcleos cujo centroide cai dentro do campo, de modo que um núcleo na emenda entre
+# dois campos é contado uma vez. 240 µm + 2 x 8 µm = 1024 px a 0,25 µm/px, uma
+# janela do CellViT por campo.
+grade:
+  campo_um: 240
+  margem_um: 8
+
+# Campos de fundo. A cor do fundo é estimada na miniatura da própria lâmina (moda),
+# e um pixel é "corado" quando a densidade óptica relativa a esse fundo passa do
+# limiar em algum canal. Funciona com fundo branco e com o fundo azulado da 5L.
+fundo:
+  um_por_pixel_miniatura: 4.0    # resolução da miniatura usada na triagem
+  limiar_od: 0.10                # DO relativa ao fundo (log10 fundo/pixel)
+  area_min_um2: 100              # campo com menos área corada do que isso é fundo
+
+# Placas (células aderidas em grupo): critério da triagem da 5L (cap. 3, seção
+# "Seleção dos Campos para Anotação"), com a DO medida em relação ao fundo.
+placas:
+  excluir: true                  # padrão; a interface e a CLI podem desligar
+  limiar_od_vermelho: 0.15       # massa celular; = 0,20 absoluto na 5L, cujo fundo tem DO 0,05
+  area_min_um2: 6000             # componente maior que isso é placa
+
+# CellViT/NuLite
+cellvit:
+  janela_px: 1024                # janela do repositório (o SAM-H só aceita 1024)
+  janelas_por_lote: 1            # janelas por passada; (LAB) 4 a 8 com GPU de 16 GB
+  # fp16 mesmo que o checkpoint diga fp32 (= --enforce_amp do repositório). Nas GTX 16xx o
+  # fp16 dá NaN; a ferramenta detecta e volta para fp32 sozinha.
+  forcar_precisao_mista: false
+  descartar_tipo_fundo: true     # como o process_wsi do repositório: núcleo cujo tipo previsto é "fundo" sai
+
+# U-Net++ (parâmetros do pré-anotador, cap. 3, seção "Pré-anotação")
+unet:
+  janela: 256
+  passo: 128
+  lote: 16
+  limiar: 0.5
+  area_min_um2: 12.55            # 670 px na 13NF (0,136905) e 200 px na 5L (0,2505), como na pré-anotação
+  citoplasma_min: 0.30           # fração do anel em volta que precisa estar corada
+  desnudo_um: 5.0                # acima deste diâmetro, dispensa o citoplasma
+  circularidade_min: 0.70
+  od_min: 0.40
+
+# Contagem pela especialista: o modelo só localiza os núcleos; ela classifica um a um, com as
+# categorias e as teclas dos lotes de rotulação, até reunir `alvo` núcleos analisáveis (fora
+# "Não analisar" e "Não é núcleo"). Confirmar o alvo com a orientadora / o protocolo do ensaio.
+contagem:
+  alvo: 2000
+  janela_um: 80                  # recorte em volta do núcleo, como nos lotes de rotulação
+  contexto_um: 260               # vizinhança (tecla C)
+  lado_px: 440                   # lado da imagem na tela
+
+# Galeria de revisão
+galeria:
+  janela_um: 80                  # campo de cada recorte, como nos lotes de rotulação
+  lado_px: 320                   # = 80 µm a 0,25 µm/pixel: a ampliação não fica pixelada
+  max_por_classe: 300            # anomalias por classe, as de maior probabilidade
+  amostra_na: 40                 # amostra de núcleos NA (0 desliga)
+  amostra_sem_classe: 60         # modelos sem classe: amostra de núcleos para conferir a segmentação

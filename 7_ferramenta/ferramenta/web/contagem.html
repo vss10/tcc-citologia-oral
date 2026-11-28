@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Contagem pela especialista · Contagem de núcleos</title>
+<link rel="stylesheet" href="/static/estilo.css">
+<style>
+  body.contagem { background: var(--n-50); }
+  .ct-main { max-width: 1180px; margin: 0 auto; padding: var(--e-6) var(--e-6) var(--e-16); }
+  .ct-tela { display: grid; grid-template-columns: minmax(0, auto) minmax(300px, 1fr); gap: var(--e-8); align-items: start; }
+  @media (max-width: 900px) { .ct-tela { grid-template-columns: 1fr; } }
+  .ct-quadro { position: relative; width: min(var(--lado, 440px), 100%); aspect-ratio: 1 / 1; border-radius: var(--r-md);
+    overflow: hidden; background: #fff; box-shadow: var(--sombra-2); border: var(--borda); }
+  .ct-quadro img, .ct-quadro svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .ct-quadro svg { pointer-events: none; }
+  .ct-quadro.sem-contorno svg { display: none; }
+  .ct-viz { fill: none; stroke-width: 1.4; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .ct-viz.pendente { stroke: rgba(255, 255, 255, .95); stroke-dasharray: 4 3; }
+  .ct-info { display: flex; flex-wrap: wrap; gap: var(--e-2) var(--e-3); align-items: center; margin-top: var(--e-3);
+    font-size: var(--t-13); color: var(--n-600); max-width: var(--lado, 440px); }
+  .ct-info .sep { flex: 1; }
+  .ct-botoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-2); }
+  .ct-cls { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; text-align: left; cursor: pointer;
+    border: 1px solid var(--n-300); border-radius: var(--r-md); background: var(--n-0); color: var(--n-900); font: inherit;
+    transition: background var(--transicao), border-color var(--transicao); }
+  .ct-cls:hover { background: var(--n-50); border-color: var(--n-400); }
+  .ct-cls:focus-visible { outline: none; box-shadow: var(--foco); }
+  .ct-cls:active { transform: translateY(1px); }
+  .ct-cls kbd { flex: none; }
+  .ct-cls .txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  .ct-cls .txt b { font-size: var(--t-15); }
+  .ct-cls .txt small { font-size: var(--t-12); color: var(--n-500); }
+  .ct-cls .chip { margin-left: auto; }
+  .ct-cls.fora { background: var(--n-25); }
+  .ct-acoes { display: flex; flex-wrap: wrap; gap: var(--e-2); margin: var(--e-4) 0; }
+  .ct-placar h2 { font-size: var(--t-15); }
+  .ct-placar .meta-num { font-size: var(--t-24); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ct-placar .barra { margin: var(--e-2) 0 var(--e-3); }
+  .ct-placar table td, .ct-placar table th { padding: 4px 8px; }
+  .ct-placar tr.base td { font-weight: 600; border-top: 1px solid var(--n-300); }
+  .ct-crit { margin-top: var(--e-4); }
+  .ct-crit dt { font-weight: 600; margin-top: var(--e-3); }
+  .ct-crit dd { margin: 2px 0 0; color: var(--n-600); font-size: var(--t-13); line-height: 1.45; }
+  .ct-fim { max-width: 760px; margin: 0 auto; }
+  .ct-fim .acoes { margin-top: var(--e-5); }
+  .dialogo input[type=text] { width: 100%; margin-top: var(--e-3); }
+  .g-barra .contador { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body class="contagem">
+<!--ICONES-->
+<header class="g-barra"><div class="dentro">
+  <a class="botao fantasma icone-so" id="voltar-analise" href="/" aria-label="Voltar ao resultado da análise" title="Voltar ao resultado da análise"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg></a>
+  <div class="titulo"><h1>Contagem pela especialista</h1><span id="subtitulo"></span></div>
+  <div class="revisados"><span class="contador" id="cont"></span><div class="barra"><div id="barra-meta" style="width:0"></div></div></div>
+  <span class="salvo" id="salvo" aria-live="polite"></span>
+  <button type="button" class="botao primario" id="bt-concluir" hidden><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Concluir contagem</button>
+  <details class="menu" id="menu"><summary class="botao secundario icone-so" aria-label="Mais opções" title="Mais opções"><svg class="icone" aria-hidden="true"><use href="#i-mais"/></svg></summary><div>
+    <button type="button" id="bt-nome"><svg class="icone" aria-hidden="true"><use href="#i-pessoa"/></svg>Nome de quem conta</button>
+    <a id="bt-csv" href="#"><svg class="icone" aria-hidden="true"><use href="#i-planilha"/></svg>Baixar respostas (CSV)</a>
+  </div></details>
+</div></header>
+
+<main class="ct-main">
+  <div id="carregando" class="suave">Carregando…</div>
+  <section id="tela" class="ct-tela" hidden>
+    <div>
+      <div class="ct-quadro" id="quadro"><img id="img" alt="Núcleo a classificar, com a célula em volta"><svg id="svg" aria-hidden="true"></svg></div>
+      <div class="ct-info">
+        <span id="regiao"></span><span class="sep"></span>
+        <button type="button" class="botao secundario pequeno" id="b-cont">Ocultar contorno <kbd>espaço</kbd></button>
+        <button type="button" class="botao secundario pequeno" id="b-ctx">Ver vizinhança <kbd>C</kbd></button>
+      </div>
+      <p class="nota" id="escala" style="margin-top:6px"></p>
+    </div>
+    <div>
+      <div class="ct-botoes" id="botoes"></div>
+      <div class="ct-acoes">
+        <button type="button" class="botao secundario pequeno" id="b-voltar"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>Voltar <kbd>Backspace</kbd></button>
+        <button type="button" class="botao secundario pequeno" id="b-descartar"><svg class="icone" aria-hidden="true"><use href="#i-x"/></svg>Descartar região <kbd>D</kbd></button>
+        <button type="button" class="botao fantasma pequeno" id="b-crit"><svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>Critérios <kbd>H</kbd></button>
+      </div>
+      <section class="cartao ct-placar"><div class="corpo">
+        <h2>Núcleos analisáveis</h2>
+        <div><span class="meta-num" id="p-num"></span> <span class="suave" id="p-alvo"></span></div>
+        <div class="barra"><div id="p-barra" style="width:0"></div></div>
+        <table class="compacta"><tbody id="placar"></tbody></table>
+        <p class="nota" style="margin:8px 0 0">Analisáveis = classificados menos “Não analisar”, “Não é núcleo” e “Mesma célula”. A categoria sugerida pelo modelo não é mostrada.</p>
+      </div></section>
+      <div class="cartao ct-crit" id="crit" hidden><div class="corpo"><dl id="crit-dl" style="margin:0"></dl></div></div>
+    </div>
+  </section>
+  <section id="fim" class="cartao ct-fim" hidden><div class="corpo" id="fim-corpo"></div></section>
+</main>
+
+<dialog class="dialogo" id="dlg-inicio"><form method="dialog">
+  <h2>Contagem pela especialista</h2>
+  <p class="suave">O programa já localizou e contornou os núcleos. Você classifica cada um, com as categorias e as teclas dos lotes de rotulação, até reunir <b id="ini-alvo"></b> núcleos analisáveis. As regiões vêm em ordem sorteada pela lâmina e, dentro de cada região, núcleo a núcleo. Cada resposta é salva na hora: dá para parar e continuar depois.</p>
+  <label for="ini-nome" style="display:block;margin-top:var(--e-4);font-weight:600">Seu nome</label>
+  <input type="text" id="ini-nome" maxlength="80" autocomplete="name">
+  <div class="acoes"><button value="cancelar" class="botao secundario">Agora não</button><button value="ok" class="botao primario">Começar</button></div>
+</form></dialog>
+
+<dialog class="dialogo" id="dlg-desc"><form method="dialog">
+  <h2>Outras: descreva</h2>
+  <p class="suave">Descreva a alteração observada. O núcleo conta como OA, e o texto vai para o arquivo de respostas.</p>
+  <input type="text" id="desc-txt" maxlength="300" placeholder="ex.: cromatina condensada">
+  <div class="acoes"><button value="cancelar" class="botao secundario">Cancelar</button><button value="ok" class="botao primario">Registrar</button></div>
+</form></dialog>
+
+<dialog class="dialogo" id="dlg-descartar"><form method="dialog">
+  <h2>Descartar esta região?</h2>
+  <p class="suave" id="descartar-txt"></p>
+  <div class="acoes"><button value="cancelar" class="botao secundario">Cancelar</button><button value="ok" class="botao primario">Descartar região</button></div>
+</form></dialog>
+
+<dialog class="dialogo" id="dlg-concluir"><form method="dialog">
+  <h2>Concluir a contagem</h2>
+  <p class="suave" id="concluir-txt"></p>
+  <label for="concluir-nome" style="display:block;margin-top:var(--e-3);font-weight:600">Seu nome (vai no relatório)</label>
+  <input type="text" id="concluir-nome" maxlength="80" autocomplete="name">
+  <div class="acoes"><button value="cancelar" class="botao secundario">Cancelar</button><button value="ok" class="botao primario">Concluir e gerar relatório</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+const $ = id => document.getElementById(id);
+const ID = decodeURIComponent(location.pathname.split('/')[2] || '');
+const API = '/api/execucoes/' + encodeURIComponent(ID) + '/contagem';
+const SVGNS = 'http://www.w3.org/2000/svg';
+let D = null, E = null, IT = null, PDF = null;
+let ocupado = false, verCtx = false, comContorno = true, t0 = null, oculto = 0, ocultoDesde = null;
+
+function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]); }
+function fmtInt(n) { return (n || 0).toLocaleString('pt-BR'); }
+function fmtDec(v) { return v == null ? '—' : v.toLocaleString('pt-BR', {minimumFractionDigits: 1, maximumFractionDigits: 1}); }
+function toast(t, ms) {
+  const e = $('toast'); e.textContent = t; e.classList.add('on');
+  clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove('on'), ms || 2200);
+}
+function salvo(ok, texto) {
+  const s = $('salvo'); s.className = 'salvo' + (ok ? '' : ' erro');
+  s.innerHTML = '<svg class="icone" aria-hidden="true"><use href="#i-' + (ok ? 'check' : 'alerta') + '"/></svg>' + esc(texto);
+}
+async function api(url, corpo) {
+  const op = corpo === undefined ? undefined :
+    {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(corpo)};
+  const r = await fetch(url, op);
+  let d = null; try { d = await r.json(); } catch (e) {}
+  if (!r.ok) {
+    const det = d && d.detail;
+    const err = new Error((det && (det.texto || det.titulo)) || ('Erro ' + r.status));
+    err.status = r.status; throw err;
+  }
+  return d;
+}
+function nomeCat(cod) { const c = D.categorias.find(c => c.cod === cod); return c ? c.nome : cod; }
+function corCat(cod) { return D.cores[cod] || '#8a94a6'; }
+function imgUrl(nid, ctx) { return API + '/imagem/' + encodeURIComponent(nid) + '?ctx=' + (ctx ? 1 : 0); }
+
+/* ------------------------------------------------------------ montagem */
+function montarBotoes() {
+  const num = D.categorias.filter(c => /^[1-8]$/.test(c.tecla));
+  const resto = D.categorias.filter(c => !/^[1-8]$/.test(c.tecla));
+  const html = [];
+  num.forEach(c => html.push(botao(c.tecla, c.cod, c.nome, c.cod, c.crit)));
+  html.push(botao(D.tecla_descricao, 'OA', 'Outras com descrição', '__desc', 'OA com texto livre sobre a alteração.'));
+  resto.forEach(c => html.push(botao(c.tecla, c.cod, c.nome, c.cod, c.crit)));
+  $('botoes').innerHTML = html.join('');
+  $('botoes').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const v = b.dataset.v; if (v === '__desc') pedirDescricao(); else responder(v, '');
+  });
+  $('crit-dl').innerHTML = D.categorias.map(c => '<dt>' + esc(c.tecla + ' · ' + c.cod + ' · ' + c.nome) + '</dt><dd>' + esc(c.crit) + '</dd>').join('');
+}
+function botao(tecla, cod, nome, valor, crit) {
+  const fora = cod === 'NA' || cod === 'NAO' || cod === 'MC';
+  const chip = D.cores[cod] ? '<span class="chip" style="--c:' + corCat(cod) + '"></span>' : '';
+  return '<button type="button" class="ct-cls' + (fora ? ' fora' : '') + '" data-v="' + esc(valor) + '" title="' + esc(crit) + '">' +
+    '<kbd>' + esc(tecla) + '</kbd><span class="txt"><b>' + esc(nome) + '</b><small>' + esc(cod) + (fora ? ' · fora da base' : '') + '</small></span>' + chip + '</button>';
+}
+
+/* ------------------------------------------------------------ estado */
+function aplicar(d) {
+  E = d.estado; IT = d.item; PDF = d.pdf || null;
+  placar();
+  if (!E.concluida && IT) { mostrarItem(); } else { mostrarFim(); }
+}
+function placar() {
+  const pct = Math.min(100, 100 * E.analisaveis / E.alvo);
+  $('cont').textContent = fmtInt(E.analisaveis) + ' de ' + fmtInt(E.alvo) + ' analisáveis';
+  $('barra-meta').style.width = pct + '%';
+  $('p-num').textContent = fmtInt(E.analisaveis);
+  $('p-alvo').textContent = 'de ' + fmtInt(E.alvo) + ' · ' + fmtInt(E.total) + ' objetos classificados';
+  $('p-barra').style.width = pct + '%';
+  $('placar').innerHTML = E.categorias.map(c => {
+    const linha = '<tr><td><span class="cls" style="--c:' + corCat(c.codigo) + '">' + (D.cores[c.codigo] ? '<span class="chip"></span>' : '') + esc(c.codigo) +
+      ' <span class="suave" style="font-weight:400">' + esc(c.nome) + '</span></span></td><td class="num">' + fmtInt(c.n) + '</td>' +
+      '<td class="num suave">' + (c.anomalia ? (c.por_mil == null ? '—' : fmtDec(c.por_mil) + ' ‰') : '') + '</td></tr>';
+    return c.codigo === 'NA' ? '<tr class="base"><td>Analisáveis</td><td class="num">' + fmtInt(E.analisaveis) + '</td><td></td></tr>' + linha : linha;
+  }).join('');
+  $('bt-concluir').hidden = !!E.concluida || !E.total;
+  $('subtitulo').textContent = D.arquivo + (E.avaliadora ? ' · ' + E.avaliadora : '');
+}
+function mostrarItem() {
+  $('carregando').hidden = true; $('fim').hidden = true; $('tela').hidden = false;
+  verCtx = false; comContorno = true; t0 = null; oculto = 0;
+  $('regiao').innerHTML = 'Região <b>' + fmtInt(IT.regiao_ordem) + '</b> · núcleo ' + IT.pos_na_regiao + ' de ' + IT.na_regiao;
+  pintar();
+  if (IT.seguinte) { const im = new Image(); im.src = imgUrl(IT.seguinte, false); }
+}
+function pintar() {
+  const img = $('img');
+  img.onload = () => { if (t0 === null) t0 = performance.now(); desenhar(); };
+  img.src = imgUrl(IT.id, verCtx);
+  $('quadro').classList.toggle('sem-contorno', !comContorno);
+  $('escala').textContent = 'Imagem de ' + (verCtx ? D.contexto_um : D.janela_um) + ' × ' + (verCtx ? D.contexto_um : D.janela_um) + ' µm' +
+    (verCtx ? '; contorno amarelo: núcleo a classificar; tracejado: ainda não classificados.' : '; contorno amarelo: núcleo a classificar.');
+  $('b-cont').innerHTML = (comContorno ? 'Ocultar' : 'Mostrar') + ' contorno <kbd>espaço</kbd>';
+  $('b-ctx').innerHTML = (verCtx ? 'Ver a célula' : 'Ver vizinhança') + ' <kbd>C</kbd>';
+}
+function desenhar() {
+  const svg = $('svg'); svg.setAttribute('viewBox', '0 0 ' + D.lado + ' ' + D.lado);
+  svg.setAttribute('preserveAspectRatio', 'none');
+  const pols = verCtx ? IT.poligonos_ctx : IT.poligonos;
+  let h = '';
+  pols.filter(p => !p.alvo).forEach(p => {
+    const pts = p.pts.map(q => q[0] + ',' + q[1]).join(' ');
+    h += p.cod ? '<polygon class="ct-viz" style="stroke:' + corCat(p.cod === 'NAO' ? 'NA' : p.cod) + '" points="' + pts + '"/>'
+               : '<polygon class="ct-viz pendente" points="' + pts + '"/>';
+  });
+  pols.filter(p => p.alvo).forEach(p => {
+    const pts = p.pts.map(q => q[0] + ',' + q[1]).join(' ');
+    h += '<polygon class="contorno-halo" points="' + pts + '"/><polygon class="contorno" style="--c:#ffd400" points="' + pts + '"/>';
+  });
+  svg.innerHTML = h;
+}
+function mostrarFim() {
+  $('carregando').hidden = true; $('tela').hidden = true; $('fim').hidden = false;
+  const base = '/execucoes/' + encodeURIComponent(ID) + '/arquivos/';
+  let h = '';
+  if (E.concluida) {
+    h += '<div class="sobretitulo">Contagem concluída</div><h2 style="margin:4px 0 var(--e-3)">Contada por ' + esc(E.avaliadora || '—') + '</h2>';
+  } else if (E.meta_atingida) {
+    h += '<div class="sobretitulo">Meta atingida</div><h2 style="margin:4px 0 var(--e-3)">' + fmtInt(E.analisaveis) + ' núcleos analisáveis classificados</h2>' +
+      '<p class="suave">Conclua para gerar o relatório. Se quiser rever a última resposta, use Voltar.</p>';
+  } else {
+    h += '<div class="sobretitulo">Não há mais núcleos</div><h2 style="margin:4px 0 var(--e-3)">Todos os núcleos detectados foram classificados</h2>' +
+      '<p class="suave">A análise tinha menos núcleos analisáveis do que a meta de ' + fmtInt(E.alvo) + '. Conclua para gerar o relatório com o que foi contado.</p>';
+  }
+  h += '<table class="compacta" style="margin-top:var(--e-3)"><thead><tr><th>Categoria</th><th class="num">Núcleos</th><th class="num">Por 1.000 analisáveis</th></tr></thead><tbody>' +
+    E.categorias.filter(c => c.anomalia).map(c => '<tr><td><span class="cls" style="--c:' + corCat(c.codigo) + '"><span class="chip"></span>' + esc(c.codigo) + ' <span class="suave" style="font-weight:400">' + esc(c.nome) + '</span></span></td><td class="num">' + fmtInt(c.n) + '</td><td class="num"><b>' + fmtDec(c.por_mil) + '</b></td></tr>').join('') +
+    '<tr class="base"><td><b>Núcleos analisáveis (base)</b></td><td class="num"><b>' + fmtInt(E.analisaveis) + '</b></td><td></td></tr>' +
+    '<tr><td>Não analisar</td><td class="num">' + fmtInt(E.na) + '</td><td></td></tr><tr><td>Não é núcleo</td><td class="num">' + fmtInt(E.nao_nucleo) + '</td><td></td></tr>' +
+    '<tr><td>Mesma célula (núcleo de célula já contada)</td><td class="num">' + fmtInt(E.mesma_celula) + '</td><td></td></tr></tbody></table>';
+  h += '<p class="nota">' + fmtInt(E.regioes_usadas) + ' regiões usadas (' + fmtInt(E.regioes_descartadas) + ' descartadas). ' +
+    (E.mediana_s != null ? 'Mediana de ' + E.mediana_s.toLocaleString('pt-BR') + ' s por núcleo.' : '') + '</p>';
+  h += '<div class="acoes">';
+  if (E.concluida) {
+    if (PDF) h += '<a class="botao primario" href="' + base + encodeURIComponent(PDF) + '" download="' + esc(PDF) + '"><svg class="icone" aria-hidden="true"><use href="#i-pdf"/></svg>Baixar relatório (PDF)</a>';
+    h += '<a class="botao secundario" href="' + API + '/csv"><svg class="icone" aria-hidden="true"><use href="#i-planilha"/></svg>Respostas (CSV)</a>' +
+         '<a class="botao secundario" href="/execucao/' + encodeURIComponent(ID) + '">Voltar ao resultado</a>' +
+         '<button type="button" class="botao fantasma" id="bt-reabrir">Reabrir contagem</button>';
+  } else {
+    h += '<button type="button" class="botao primario" id="bt-concluir2"><svg class="icone" aria-hidden="true"><use href="#i-check"/></svg>Concluir e gerar relatório</button>' +
+         '<button type="button" class="botao secundario" id="bt-voltar2"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>Voltar à última resposta</button>';
+  }
+  $('fim-corpo').innerHTML = h + '</div>';
+  if ($('bt-reabrir')) $('bt-reabrir').onclick = reabrir;
+  if ($('bt-concluir2')) $('bt-concluir2').onclick = pedirConclusao;
+  if ($('bt-voltar2')) $('bt-voltar2').onclick = voltar;
+}
+
+/* ------------------------------------------------------------ ações */
+async function responder(cod, obs) {
+  if (ocupado || !IT || E.concluida) return;
+  ocupado = true;
+  const ms = t0 === null ? null : Math.max(0, Math.round(performance.now() - t0 - oculto));
+  try {
+    aplicar(await api(API + '/responder', {id: IT.id, cod: cod, obs: obs || '', ms: ms}));
+    salvo(true, 'salvo');
+  } catch (e) {
+    salvo(false, 'não salvo'); toast(e.message, 4000);
+    if (e.status === 409) await recarregar();
+  } finally { ocupado = false; }
+}
+async function voltar() {
+  if (ocupado || E.concluida || !E.total && !E.regioes_descartadas) return;
+  ocupado = true;
+  try { aplicar(await api(API + '/voltar', {})); toast('Última ação desfeita'); }
+  catch (e) { toast(e.message, 4000); } finally { ocupado = false; }
+}
+function pedirDescricao() {
+  if (!IT) return;
+  const dlg = $('dlg-desc'); $('desc-txt').value = '';
+  dlg.onclose = () => { const v = $('desc-txt').value.trim(); if (dlg.returnValue === 'ok' && v) responder('OA', v); };
+  dlg.showModal(); setTimeout(() => $('desc-txt').focus(), 30);
+}
+function pedirDescarte() {
+  if (!IT || ocupado) return;
+  const dlg = $('dlg-descartar');
+  $('descartar-txt').textContent = 'Os ' + IT.na_regiao + ' objetos desta região saem da contagem, inclusive os que você já classificou nela. ' +
+    'Use para regiões de detrito, grumo ou foco ruim. Dá para desfazer com Voltar.';
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== 'ok') return;
+    ocupado = true;
+    try { aplicar(await api(API + '/descartar-regiao', {regiao: IT.regiao})); toast('Região descartada'); }
+    catch (e) { toast(e.message, 4000); if (e.status === 409) await recarregar(); } finally { ocupado = false; }
+  };
+  dlg.showModal();
+}
+function pedirConclusao() {
+  const dlg = $('dlg-concluir');
+  $('concluir-txt').textContent = E.meta_atingida ? 'A meta de ' + fmtInt(E.alvo) + ' núcleos analisáveis foi atingida.'
+    : 'A meta ainda não foi atingida: ' + fmtInt(E.analisaveis) + ' de ' + fmtInt(E.alvo) + ' núcleos analisáveis. O relatório vai indicar isso.';
+  $('concluir-nome').value = E.avaliadora || '';
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== 'ok') return;
+    const nome = $('concluir-nome').value.trim();
+    if (!nome) { toast('Informe seu nome para concluir.', 3000); return; }
+    try { aplicar(await api(API + '/concluir', {avaliadora: nome})); toast('Contagem concluída; relatório gerado', 3000); }
+    catch (e) { toast(e.message, 5000); }
+  };
+  dlg.showModal();
+}
+async function reabrir() {
+  try { aplicar(await api(API + '/reabrir', {})); toast('Contagem reaberta'); } catch (e) { toast(e.message, 4000); }
+}
+function alternarContorno() { if (IT && !$('tela').hidden) { comContorno = !comContorno; pintar(); } }
+function alternarContexto() { if (IT && !$('tela').hidden) { verCtx = !verCtx; pintar(); } }
+function alternarCriterios() { $('crit').hidden = !$('crit').hidden; }
+async function recarregar() {
+  const d = await api(API);
+  if (d.iniciada) aplicar(d);
+}
+
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.altKey || e.metaKey) return;
+  if ($('tela').hidden) { if (e.key === 'Backspace' && !E.concluida) { e.preventDefault(); voltar(); } return; }
+  const k = e.key;
+  if (k === 'Backspace') { e.preventDefault(); voltar(); return; }
+  if (k === ' ') { e.preventDefault(); alternarContorno(); return; }
+  if (k === 'c' || k === 'C') { alternarContexto(); return; }
+  if (k === 'h' || k === 'H') { alternarCriterios(); return; }
+  if (k === 'd' || k === 'D') { pedirDescarte(); return; }
+  if (k === D.tecla_descricao) { e.preventDefault(); pedirDescricao(); return; }
+  const c = D.categorias.find(c => c.tecla === k.toUpperCase());
+  if (c) { e.preventDefault(); responder(c.cod, ''); }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) ocultoDesde = performance.now();
+  else if (ocultoDesde !== null) { oculto += performance.now() - ocultoDesde; ocultoDesde = null; }
+});
+document.addEventListener('click', e => { if (!e.target.closest('#menu')) $('menu').open = false; });
+// Enter num campo de texto confirma (sem isto o form method="dialog" usaria o primeiro botão: "Cancelar")
+document.querySelectorAll('dialog input[type=text]').forEach(inp => inp.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); inp.closest('dialog').close('ok'); }
+}));
+$('b-cont').onclick = alternarContorno;
+$('b-ctx').onclick = alternarContexto;
+$('b-crit').onclick = alternarCriterios;
+$('b-voltar').onclick = voltar;
+$('b-descartar').onclick = pedirDescarte;
+$('bt-concluir').onclick = pedirConclusao;
+$('bt-csv').href = API + '/csv';
+$('bt-nome').onclick = () => {
+  const dlg = $('dlg-inicio'); $('ini-nome').value = E && E.avaliadora || '';
+  dlg.onclose = async () => {
+    const v = $('ini-nome').value.trim();
+    if (dlg.returnValue === 'ok' && v) { aplicar(await api(API + '/iniciar', {avaliadora: v})); toast('Nome salvo'); }
+  };
+  dlg.showModal();
+};
+
+(async function inicio() {
+  try { D = await api(API); }
+  catch (e) { $('carregando').textContent = e.message; return; }
+  document.documentElement.style.setProperty('--lado', D.lado + 'px');
+  $('voltar-analise').href = '/execucao/' + encodeURIComponent(ID);
+  $('ini-alvo').textContent = fmtInt(D.alvo);
+  document.title = 'Contagem · ' + D.titulo;
+  montarBotoes();
+  if (D.iniciada) { aplicar(D); return; }
+  $('carregando').textContent = 'A contagem ainda não começou.';
+  const dlg = $('dlg-inicio');
+  dlg.onclose = async () => {
+    if (dlg.returnValue !== 'ok') { location.href = '/execucao/' + encodeURIComponent(ID); return; }
+    try { aplicar(await api(API + '/iniciar', {avaliadora: $('ini-nome').value.trim()})); }
+    catch (e) { toast(e.message, 5000); }
+  };
+  dlg.showModal(); setTimeout(() => $('ini-nome').focus(), 30);
+})();
+</script>
+</body>
+</html>

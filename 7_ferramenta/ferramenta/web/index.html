@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Nova análise · Contagem de núcleos</title>
+<link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+<!--ICONES-->
+<header class="appbar"><div class="dentro">
+  <a class="marca" href="/"><svg aria-hidden="true"><use href="#i-logo"/></svg>
+    <div><b>Citologia oral</b><span>Contagem e classificação de núcleos</span></div></a>
+  <nav aria-label="Principal"><a href="/" aria-current="page">Nova análise</a><a href="#analises">Análises</a></nav>
+</div></header>
+<main>
+<div id="offline"></div>
+<div class="cabeca-pagina"><div class="titulos"><h1>Nova análise</h1>
+  <p class="suave" style="margin:6px 0 0">Conte e classifique os núcleos de uma lâmina digitalizada ou de uma imagem de
+    campo (citologia oral esfoliativa, Feulgen + Fast Green).</p></div></div>
+
+<div class="grade g-7-5">
+<section class="cartao" aria-labelledby="t-form">
+  <div class="cab"><h2 id="t-form">Lâmina ou imagem</h2></div>
+  <form class="corpo" id="form" autocomplete="off" novalidate>
+    <div class="campo">
+      <div class="segmentado" role="tablist" aria-label="Como escolher o arquivo">
+        <button type="button" role="tab" id="aba-caminho" aria-selected="true" aria-controls="bloco-caminho"><svg class="icone" aria-hidden="true"><use href="#i-pasta"/></svg>Arquivo no computador</button>
+        <button type="button" role="tab" id="aba-envio" aria-selected="false" aria-controls="bloco-envio" tabindex="-1"><svg class="icone" aria-hidden="true"><use href="#i-upload"/></svg>Carregar imagem</button>
+      </div>
+      <div id="bloco-caminho" role="tabpanel" aria-labelledby="aba-caminho">
+        <div class="linha-arquivo">
+          <button type="button" class="botao primario" id="procurar"><svg class="icone" aria-hidden="true"><use href="#i-pasta"/></svg>Procurar…</button>
+          <input type="text" id="caminho" placeholder="ou cole aqui o endereço do arquivo" aria-label="Endereço do arquivo" spellcheck="false">
+        </div>
+        <div id="info" aria-live="polite"></div>
+        <div class="ajuda">Lâmina digitalizada (.svs, .ndpi, .mrxs, .scn, .tif) ou imagem (.png, .jpg, .bmp, .tif).</div>
+        <div class="recentes" id="recentes" hidden><span>Usados recentemente</span><ul id="lista-recentes"></ul></div>
+      </div>
+      <div id="bloco-envio" role="tabpanel" aria-labelledby="aba-envio" hidden>
+        <label class="soltar" id="soltar"><svg class="icone" aria-hidden="true"><use href="#i-upload"/></svg>
+          <b>Arraste a imagem para cá ou clique para escolher</b>
+          <span class="pequeno">.png, .jpg, .bmp ou .tif · imagem de um campo do microscópio ou recorte de lâmina</span>
+          <input type="file" id="arquivo" accept=".png,.jpg,.jpeg,.bmp,.tif,.tiff" aria-label="Escolher imagem"></label>
+        <div id="escolhido" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <div class="campo" id="campo-pixel" hidden>
+      <label for="calibracao">Microscópio/objetiva ou scanner</label>
+      <select id="calibracao"></select>
+      <div id="bloco-mpp" hidden style="margin-top:10px">
+        <label for="mpp" class="rotulo">Tamanho do pixel (µm por pixel)</label>
+        <input type="text" id="mpp" inputmode="decimal" spellcheck="false">
+      </div>
+      <div class="ajuda">Quanto mede, na lâmina, cada pixel da imagem. Escolha o equipamento que fez a imagem; um valor
+        errado altera as medidas e piora a detecção.</div>
+    </div>
+
+    <div class="campo">
+      <label for="codigo">Código da amostra (opcional)</label>
+      <input type="text" id="codigo" maxlength="40" spellcheck="false">
+      <div class="ajuda">Use o código da lâmina. Não digite o nome do paciente.</div>
+    </div>
+
+    <div class="campo">
+      <label for="modelo">Modelo de análise</label>
+      <select id="modelo"></select>
+      <div class="ajuda" id="modelo-desc"></div>
+      <label class="mostrar-teste"><input type="checkbox" id="mostrar-teste"> Mostrar modelos de teste</label>
+    </div>
+
+    <div class="campo" id="campo-escopo" hidden>
+      <span class="rotulo" id="r-escopo">O que analisar</span>
+      <div class="escolhas" role="radiogroup" aria-labelledby="r-escopo">
+        <label class="escolha"><input type="radio" name="escopo" value="inteira" checked>
+          <span><b>Lâmina inteira</b><span class="estimativa" id="est-inteira"></span></span></label>
+        <label class="escolha"><input type="radio" name="escopo" value="teste">
+          <span><b>Teste rápido (<span id="n-teste">20</span> regiões)</b><span class="estimativa" id="est-teste"></span></span></label>
+      </div>
+      <div class="estimativa-tempo" id="estimativa"></div>
+      <div class="ajuda">O teste rápido analisa poucas regiões (quadrados de 240 µm) espalhadas pela lâmina, para conferir
+        o funcionamento antes de uma análise longa. O resultado parcial não representa a lâmina e não deve ser usado como contagem.</div>
+    </div>
+    <div class="estimativa-tempo" id="estimativa-imagem" hidden></div>
+
+    <details class="recolhe" id="avancadas"><summary><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Opções avançadas
+      <span class="terciario pequeno" id="resumo-avancadas" style="font-weight:400"></span></summary>
+      <label class="opcao" id="opcao-placas"><input type="checkbox" class="interruptor" id="excluir_placas" checked><span>
+        <b>Ignorar áreas com aglomerados de células (placas)</b>
+        <span class="ajuda">Núcleos sobrepostos não podem ser classificados com segurança. A região inteira que toca um
+          aglomerado é ignorada, inclusive as células soltas que ela tenha. Recomendado manter ligado.</span></span></label>
+      <label class="opcao"><input type="checkbox" class="interruptor" id="sem_na"><span>
+        <b>Classificar todos os núcleos, sem a categoria “Não analisar”</b>
+        <span class="ajuda" id="sem-na-ajuda"></span></span></label>
+    </details>
+    <div id="erro" hidden style="margin-top:var(--e-4)"></div>
+  </form>
+  <div class="rodape">
+    <button class="botao primario grande largo" type="submit" form="form" id="iniciar"><svg class="icone" aria-hidden="true"><use href="#i-play"/></svg>Iniciar análise</button>
+    <div class="aviso-suspensao"><svg class="icone" aria-hidden="true"><use href="#i-lua"/></svg>
+      <span>Durante a análise o computador não entra em suspensão. Não feche a janela preta “Contagem de núcleos”.</span></div>
+  </div>
+</section>
+
+<section class="cartao" id="analises" aria-labelledby="t-lista">
+  <div class="cab"><h2 id="t-lista">Análises anteriores</h2><span class="terciario pequeno" id="n-analises"></span>
+    <input type="search" class="busca" id="busca" placeholder="Buscar código ou arquivo" aria-label="Buscar análise por código da amostra ou nome do arquivo"></div>
+  <div class="corpo" style="padding:var(--e-2) 0" id="lista">
+    <div style="padding:12px 24px"><div class="esqueleto" style="height:44px"></div><div class="esqueleto" style="height:44px;margin-top:12px"></div><div class="esqueleto" style="height:44px;margin-top:12px"></div></div>
+  </div>
+</section>
+</div>
+
+<div class="nota-modelo" style="margin-top:var(--e-6)"><svg class="icone" aria-hidden="true"><use href="#i-escudo"/></svg>
+  <span>Ferramenta de apoio. As contagens e categorias são estimativas automáticas e precisam ser conferidas por
+  especialista antes de qualquer uso clínico ou científico.</span></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+<script>paginaInicial();</script>
+</body>
+</html>

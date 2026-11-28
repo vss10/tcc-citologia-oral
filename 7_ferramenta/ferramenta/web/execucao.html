@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Análise · Contagem de núcleos</title>
+<link rel="stylesheet" href="/static/estilo.css">
+</head>
+<body>
+<!--ICONES-->
+<header class="appbar"><div class="dentro">
+  <a class="marca" href="/"><svg aria-hidden="true"><use href="#i-logo"/></svg>
+    <div><b>Citologia oral</b><span>Contagem e classificação de núcleos</span></div></a>
+  <nav aria-label="Principal"><a href="/">Nova análise</a><a href="/#analises" aria-current="page">Análises</a></nav>
+</div></header>
+<main>
+  <div id="offline"></div>
+  <a class="botao fantasma pequeno" href="/#analises" style="margin-left:-12px"><svg class="icone" aria-hidden="true"><use href="#i-voltar"/></svg>Análises</a>
+
+  <div id="andamento" hidden style="max-width:820px">
+    <div class="cabeca-pagina" style="margin-top:var(--e-3)"><div class="titulos">
+      <h1 id="titulo"></h1><div class="metas" id="metas"></div></div></div>
+    <section class="cartao cartao-progresso"><div class="corpo">
+      <div class="fila" id="fila" hidden></div>
+      <ol class="passos" id="passos"></ol>
+      <div class="progresso-num"><strong id="pct"></strong><span class="suave" id="numeros"></span></div>
+      <div class="barra" id="barra-trilho" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Andamento"><div id="barra"></div></div>
+      <div class="progresso-sub"><span id="etapa" aria-live="polite"></span><span id="decorrido"></span><span id="termino"></span></div>
+      <div id="erro"></div>
+      <div class="aviso-suspensao" id="aviso-fechar"><svg class="icone" aria-hidden="true"><use href="#i-info"/></svg>
+        <span>Pode fechar esta página; a análise continua. Não feche a janela preta da ferramenta. O computador não
+        entra em suspensão até o fim.</span></div>
+      <div class="acoes-andamento" id="acoes"></div>
+      <details class="recolhe registro"><summary><svg class="icone" aria-hidden="true"><use href="#i-seta"/></svg>Registro técnico</summary>
+        <pre id="log"></pre></details>
+    </div></section>
+  </div>
+
+  <div id="resultado" hidden></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js"></script>
+<script>paginaExecucao();</script>
+</body>
+</html>
