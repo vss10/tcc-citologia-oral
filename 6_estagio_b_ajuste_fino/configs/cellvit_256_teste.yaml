@@ -1,0 +1,137 @@
+# TESTE no notebook (GTX 1650): CellViT-256 pelo mesmo caminho do SAM-H; so backbone, lote e
+# workers mudam. Ajuste fino do CellViT-256 a partir de CellViT-256-x40.pth (PanNuke, 40x).
+# Lido pelo treinar.py, que completa: caminho dos dados, numero de classes, pesos de classe
+# (a partir das contagens do fold de treino), pastas de log. Formato = config do CellViT
+# (cell_segmentation/run_cellvit.py) + a secao treino_tcc, que e so nossa.
+# Base: logs_paper/PanNuke/CellViTHV/SAM-H/Fold-1/config.yaml do repositorio (perdas,
+# aumentos, otimizador); mudancas comentadas.
+
+treino_tcc:
+  familia: cellvit
+  backbone: ViT256             # tem que bater com o checkpoint de partida (o treinar.py confere)
+  congelar_encoder: true       # ViT-H (637 M parametros) congelado a rodada inteira: so os
+                               # decodificadores (63 M) treinam. Motivo: memoria (16 GB nao
+                               # comportam pesos+gradientes+AdamW do ViT-H, ~10 GB antes das
+                               # ativacoes), tempo e poucos dados. O artigo tambem treina as 25
+                               # primeiras epocas assim.
+  reinit_ramo_nc: false        # false: so a ultima camada do ramo NC (6 -> 9 classes) e a cabeca
+                               # de tecido (19 -> 1) partem do zero; true: o ramo NC inteiro
+  lote: 4                      # GTX 1650 de 4 GB
+  acumulacao: 1
+  epocas: 20                   # maximo; cabe no orcamento de GPU (ver README.md); a parada antecipada decide antes
+  paciencia: 6                 # epocas sem melhora na metrica de selecao
+  metrica_selecao: mPQ+        # PQ por classe agregado na validacao (CoNIC 2022), media das
+                               # classes com >= min_exemplos_classe_val instancias
+  min_exemplos_classe_val: 10
+  pesos_classe: raiz_inversa   # w_c = min(sqrt(n_maior / n_c), peso_classe_max), fundo 1,
+  peso_classe_max: 10          # normalizado para media 1 (soma = 9, como os pesos 1 do artigo)
+  workers: 4
+
+random_seed: 19
+gpu: 0
+
+data:
+  dataset: PanNuke             # o formato; o treinar.py preenche dataset_path
+  train_folds: [0]
+  val_folds: [1]
+  input_shape: 256
+  magnification: 40
+
+model:
+  backbone: ViT256
+  shared_skip_connections: true
+
+loss:
+  nuclei_binary_map:
+    focaltverskyloss:
+      loss_fn: FocalTverskyLoss
+      weight: 1
+    dice:
+      loss_fn: dice_loss
+      weight: 1
+  hv_map:
+    mse:
+      loss_fn: mse_loss_maps
+      weight: 2.5
+    msge:
+      loss_fn: msge_loss_maps
+      weight: 8
+  nuclei_type_map:
+    bce:
+      loss_fn: xentropy_loss
+      weight: 0.5
+    dice:
+      loss_fn: dice_loss
+      weight: 0.2
+    mcfocaltverskyloss:
+      loss_fn: MCFocalTverskyLoss
+      weight: 0.5
+      args:
+        num_classes: 9         # o treinar.py confere com classes.json e poe class_weights
+  tissue_types:
+    ce:
+      loss_fn: CrossEntropyLoss
+      weight: 0.1              # um tecido so: perda identicamente zero, fica por compatibilidade
+
+training:
+  drop_rate: 0
+  attn_drop_rate: 0.1
+  drop_path_rate: 0.1
+  batch_size: 16
+  epochs: 20
+  optimizer: AdamW
+  optimizer_hyperparameter:
+    betas: [0.85, 0.95]
+    lr: 0.0001                 # artigo: 3e-4 do zero; aqui 1/3 disso, ajuste fino
+    weight_decay: 0.0001
+  early_stopping_patience: 6
+  scheduler:
+    scheduler_type: exponential
+    gamma: 0.9                 # lr x 0,9 por epoca (0,12 x na epoca 20). O codigo le training.scheduler.gamma; o config do artigo poe o
+                               # 0.85 em scheduler.hyperparameters, que o codigo ignora (vale 0.95)
+  unfreeze_epoch: 100000       # nunca descongela (ver congelar_encoder)
+  sampling_strategy: random    # o amostrador "cell" do repositorio tem os pesos da PanNuke fixos
+                               # no codigo (5 classes); o desbalanceamento vai pelos pesos de classe
+  mixed_precision: true
+  eval_every: 1
+
+transformations:               # as do artigo, menos randomsizedcrop (ver abaixo)
+  randomrotate90:
+    p: 0.5
+  horizontalflip:
+    p: 0.5
+  verticalflip:
+    p: 0.5
+  downscale:
+    p: 0.15
+    scale: 0.5
+  blur:
+    p: 0.2
+    blur_limit: 10
+  gaussnoise:
+    p: 0.25
+    var_limit: 50
+  colorjitter:
+    p: 0.2
+    scale_setting: 0.25
+    scale_color: 0.1
+  superpixels:
+    p: 0.1
+  zoomblur:
+    p: 0.1
+  # randomsizedcrop fora: o albumentations redimensiona a mascara com cv2.INTER_NEAREST, que
+  # desloca meio pixel (regra do DESENHO.md), e o zoom de ate 2x desfaz a escala de 0,25 um/px
+  elastictransform:
+    p: 0.2
+  normalize:
+    mean: [0.5, 0.5, 0.5]
+    std: [0.5, 0.5, 0.5]
+
+eval_checkpoint: model_best.pth
+
+logging:
+  mode: disabled               # sem wandb (o treinar.py usa um substituto vazio)
+  project: tcc-citologia
+  notes: ajuste fino
+  log_comment: cellvit_256_teste
+  level: info
