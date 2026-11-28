@@ -1,8 +1,8 @@
-"""triagem_placas.py — acha as placas de células de uma lâmina e mede cada campo da grade.
+"""triagem_placas.py — acha as placas de células de uma lâmina e mede cada patch da grade.
 
 Placa é um aglomerado de muitas células juntas. As avaliadoras não conseguem classificar
-núcleos amontoados, e deixar a placa sem anotar dentro de um campo ensinaria o modelo de
-segmentação que aqueles núcleos são fundo. Por isso o campo inteiro que toca uma placa sai
+núcleos amontoados, e deixar a placa sem anotar dentro de um patch ensinaria o modelo de
+segmentação que aqueles núcleos são fundo. Por isso o patch inteiro que toca uma placa sai
 da anotação.
 
 A análise é feita num nível de baixa resolução da lâmina (nível 2 do .svs; 4 µm/pixel na 5L):
@@ -14,18 +14,18 @@ A análise é feita num nível de baixa resolução da lâmina (nível 2 do .svs
 
 (OD = densidade óptica, -log10(RGB/255), por canal.)
 
-Para cada campo da grade de extração (--patch pixels no nível 0, sem sobreposição, a mesma
+Para cada patch da grade de extração (--patch pixels no nível 0, sem sobreposição, a mesma
 grade do preprocessing_cytology) grava: área de placa, número de células soltas com centro
-no campo e área de sinal nuclear fora de placa.
+no patch e área de sinal nuclear fora de placa.
 
-Com --n-permitidos N grava também a lista de campos a pré-anotar: os campos sem placa,
+Com --n-permitidos N grava também a lista de patches a pré-anotar: os patches sem placa,
 ordenados por células soltas e depois por sinal nuclear fora de placa, os N primeiros; dessa
-lista saem os campos de borda incompleta (última linha/coluna da grade, completados com
+lista saem os patches de borda incompleta (última linha/coluna da grade, completados com
 branco na extração). É a lista que o 02b_preanotar_unet.py recebe em --lista (ou o
 inferencia_continua.sh em permitidos.txt) e o 04b_montar_anotacao.py em --permitidos.
 
 Usado na 5L com os valores padrão (T_MASSA 0,20; A_PLACA 6000 µm², pois 15000 deixou passar
-placa média; A_MIN 300 µm²) e --n-permitidos 1500: 1496 campos.
+placa média; A_MIN 300 µm²) e --n-permitidos 1500: 1496 patches.
 
 Uso:
     python triagem_placas.py --wsi 5L.svs --nome 5L --mpp 0.2505 --patch 1120 \\
@@ -34,7 +34,7 @@ Uso:
 Grave a saída fora da pasta da extração (que recusa uma pasta de lâmina já existente).
 
 Saídas em --saida: placas_<nome>.csv, placas_<nome>.jpg (miniatura com as placas em vermelho,
-só para conferência) e, com --n-permitidos, permitidos_<nome>.txt (um "<campo>.png" por linha).
+só para conferência) e, com --n-permitidos, permitidos_<nome>.txt (um "<patch>.png" por linha).
 """
 import argparse
 import csv
@@ -49,11 +49,11 @@ from scipy import ndimage as ndi
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--wsi", required=True, help="arquivo da lâmina (.svs)")
-    ap.add_argument("--nome", help="prefixo dos campos (padrão: nome do arquivo sem extensão)")
+    ap.add_argument("--nome", help="prefixo dos patches (padrão: nome do arquivo sem extensão)")
     ap.add_argument("--mpp", type=float,
                     help="µm/pixel do nível 0 (padrão: o registrado no arquivo)")
     ap.add_argument("--patch", type=int, required=True,
-                    help="lado do campo em pixels do nível 0 (5L: 1120; 9L e 13NF: 2048)")
+                    help="lado do patch em pixels do nível 0 (5L: 1120; 9L e 13NF: 2048)")
     ap.add_argument("--nivel", type=int, default=2, help="nível da pirâmide analisado")
     ap.add_argument("--t-massa", type=float, default=0.20)
     ap.add_argument("--a-placa", type=float, default=6000.0, help="µm²")
@@ -108,26 +108,26 @@ def main():
 
     tem_placa = np.array([l["placa_um2"] > 0 for l in linhas])
     print(f"T_MASSA {args.t_massa}  A_PLACA {args.a_placa:.0f} um2: {placa_id.sum()} placas, "
-          f"{tem_placa.sum()} de {len(linhas)} campos tocam placa")
+          f"{tem_placa.sum()} de {len(linhas)} patches tocam placa")
     a = area[1:][area[1:] > args.a_min]
     print("area dos componentes (um2): p50 %.0f p90 %.0f p99 %.0f max %.0f"
           % tuple(np.percentile(a, [50, 90, 99, 100])))
     cs = np.array([l["celulas_soltas"] for l in linhas])
     livres = ~tem_placa
-    print(f"campos sem placa: {livres.sum()}; celulas soltas neles: p50 {np.median(cs[livres]):.0f} "
+    print(f"patches sem placa: {livres.sum()}; celulas soltas neles: p50 {np.median(cs[livres]):.0f} "
           f"p90 {np.percentile(cs[livres], 90):.0f}; com >= 10: {(cs[livres] >= 10).sum()}")
 
     if args.n_permitidos:
         sem_placa = [l for l in linhas if l["placa_um2"] == 0]
         sem_placa.sort(key=lambda l: (l["celulas_soltas"], l["sinal_fora_placa_um2"]), reverse=True)
         topo = sem_placa[:args.n_permitidos]
-        # campo de borda incompleta: passa do fim da lâmina (a extração completa com branco)
+        # patch de borda incompleta: passa do fim da lâmina (a extração completa com branco)
         borda = [l for l in topo if (l["row"] + 1) * args.patch > alt0
                  or (l["col"] + 1) * args.patch > larg0]
         final = [l for l in topo if l not in borda]
         (saida / f"permitidos_{nome}.txt").write_text(
             "".join(f"{l['patch']}.png\n" for l in final), encoding="utf-8")
-        print(f"permitidos: {len(final)} campos ({len(borda)} de borda incompleta retirados "
+        print(f"permitidos: {len(final)} patches ({len(borda)} de borda incompleta retirados "
               f"dos {len(topo)} primeiros)")
 
     vis = rgb.copy()

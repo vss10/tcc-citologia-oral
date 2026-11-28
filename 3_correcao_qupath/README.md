@@ -1,16 +1,16 @@
-# 3. Seleção dos campos e correção no QuPath
+# 3. Seleção dos patches e correção no QuPath
 
-Nem todo campo pré-anotado é corrigido. Esta etapa escolhe os campos de cada lâmina, monta uma
+Nem todo patch pré-anotado é corrigido. Esta etapa escolhe os patches de cada lâmina, monta uma
 pasta pronta para o QuPath e traz os scripts Groovy usados na correção. A correção é só
 geométrica: ajustar contornos, apagar falsos positivos e desenhar os núcleos que a
 pré-anotação perdeu; as classes vêm na etapa 4. O resultado, por lâmina, é um
-`<campo>.geojson` corrigido para cada campo revisado.
+`<patch>.geojson` corrigido para cada patch revisado.
 
 | Script | O que faz | Entrada | Saída |
 |---|---|---|---|
-| `04b_montar_anotacao.py` | escolhe os campos com mais núcleos previstos, até `--teto` por campo, até somar `--alvo`; monta a pasta de anotação e confere o que o QuPath vai ler | `<extracao>/<L>/patches/`, `<extracao>/<L>/pool_ft2/geojson/`, `patch_metadata.json`; lista de permitidos (opcional) | `<out>/imagens/`, `pre_anotacao/`, `corrigido/` (vazia), `scripts_qupath/`, `selecao.csv`, `LEIA.txt` |
-| `seleciona_alvo.py` | sorteia campos dentro de uma faixa de núcleos previstos até somar `--alvo` | `medidas.csv`, campos e GeoJSON da pré-anotação | `--out-patches/`, `--out-geojson/`, `selecao_alvo.txt` (na pasta atual) |
-| `verificar_mpp.py` | reconstrói um campo a partir da WSI com várias hipóteses de extração e informa o µm/pixel efetivo | `.svs` e um campo | relatório no terminal, `comparacao_mpp.jpg` (na pasta atual) |
+| `04b_montar_anotacao.py` | escolhe os patches com mais núcleos previstos, até `--teto` por patch, até somar `--alvo`; monta a pasta de anotação e confere o que o QuPath vai ler | `<extracao>/<L>/patches/`, `<extracao>/<L>/pool_ft2/geojson/`, `patch_metadata.json`; lista de permitidos (opcional) | `<out>/imagens/`, `pre_anotacao/`, `corrigido/` (vazia), `scripts_qupath/`, `selecao.csv`, `LEIA.txt` |
+| `seleciona_alvo.py` | sorteia patches dentro de uma faixa de núcleos previstos até somar `--alvo` | `medidas.csv`, patches e GeoJSON da pré-anotação | `--out-patches/`, `--out-geojson/`, `selecao_alvo.txt` (na pasta atual) |
+| `verificar_mpp.py` | reconstrói um patch a partir da WSI com várias hipóteses de extração e informa o µm/pixel efetivo | `.svs` e um patch | relatório no terminal, `comparacao_mpp.jpg` (na pasta atual) |
 | `qupath/0_pixelsize.groovy` | define o tamanho do pixel em todas as imagens do projeto | | |
 | `qupath/1_importar.groovy` | carrega o GeoJSON de cada imagem (`DIR_ENTRA/<imagem>.geojson`) | pré-anotação | objetos no projeto |
 | `qupath/2_exportar.groovy` | converte o que foi desenhado à mão em detecção, renumera `nuc_1..N` em ordem de leitura e exporta | projeto | `DIR_SAI/<imagem>.geojson` (FeatureCollection) |
@@ -30,13 +30,13 @@ Requisitos: `numpy`, `pillow` e `shapely` (`04b`); `numpy` (`seleciona_alvo.py`)
 `<extracao>` é a pasta de saída da etapa 1, `<trabalho>` a da pré-anotação da 9L (etapa 2) e
 `<anotacao>` a pasta onde cada lâmina é montada.
 
-### 1. Conferir a escala dos campos (opcional)
+### 1. Conferir a escala dos patches (opcional)
 
 ```
-python verificar_mpp.py --wsi <laminas>/9L.svs --patch <extracao>/9L/patches/<campo>.png
+python verificar_mpp.py --wsi <laminas>/9L.svs --patch <extracao>/9L/patches/<patch>.png
 ```
 
-O µm/pixel da WSI só vale para o campo se ele foi extraído no nível 0 sem redimensionar; um
+O µm/pixel da WSI só vale para o patch se ele foi extraído no nível 0 sem redimensionar; um
 erro de escala entra ao quadrado nas áreas em µm² sem que nada falhe no caminho.
 
 ### 2. 9L, primeira leva: sorteio dentro de uma faixa
@@ -48,13 +48,13 @@ python seleciona_alvo.py --medidas <trabalho>/pool_9L/medidas.csv \
 ```
 
 Padrões: `--alvo 2050`, `--min-nuc 4`, `--max-nuc 25`, `--semente 42`. Abaixo do piso, o custo
-de abrir e navegar o campo não se paga; acima do teto, na 9L, estão os campos de material
+de abrir e navegar o patch não se paga; acima do teto, na 9L, estão os patches de material
 cristalino, cheios de falso positivo. Sortear dentro da faixa, em vez de pegar só os mais
-cheios, evita enviesar a amostra para esses campos. Aqui os scripts do QuPath não são
+cheios, evita enviesar a amostra para esses patches. Aqui os scripts do QuPath não são
 preenchidos: copie `qupath/*.groovy`, troque `EDITE_AQUI` em `DIR_ENTRA` pela pasta da
 pré-anotação e em `DIR_SAI` pela pasta das correções (o pixel padrão, 0,136905, já é o da 9L).
 
-### 3. 13NF e 5L: os campos mais produtivos, até um teto
+### 3. 13NF e 5L: os patches mais produtivos, até um teto
 
 ```
 python 04b_montar_anotacao.py --lamina 13NF --extracao <extracao>/13NF \
@@ -63,20 +63,20 @@ python 04b_montar_anotacao.py --lamina 5L --extracao <extracao>/5L --out <anotac
     --teto 20 --mpp 0.2505 --permitidos <trabalho>/triagem_5L/permitidos_5L.txt
 ```
 
-O teto tira os campos de grumo e detrito, em que o modelo acha dezenas de "núcleos" e a
+O teto tira os patches de grumo e detrito, em que o modelo acha dezenas de "núcleos" e a
 correção é lenta. `--alvo 3100` (padrão) é o total de objetos pré-anotados, ≈ 2000 / 0,65: deixa
 margem para apagar até cerca de 35% e ainda chegar a 2.000 núcleos. Na 5L, `--permitidos` é a
-lista de 1496 campos sem placa de `1_extracao_de_campos/triagem_placas.py`. `--modelo` só vai
+lista de 1496 patches sem placa de `1_extracao_de_patches/triagem_placas.py`. `--modelo` só vai
 para o `LEIA.txt`.
 
-O `04b` para sem mexer em nada se algum campo (ou permitido) ainda não tiver pré-anotação em
+O `04b` para sem mexer em nada se algum patch (ou permitido) ainda não tiver pré-anotação em
 `pool_ft2/geojson/`, ou se `<out>/corrigido/` já tiver correções. Depois de copiar, confere o
 que o `1_importar.groovy` vai ler: todo PNG com GeoJSON, GeoJSON em lista e polígonos dentro
-do campo. Polígono inválido (contorno que se toca num ponto) não bloqueia: o QuPath o importa
+do patch. Polígono inválido (contorno que se toca num ponto) não bloqueia: o QuPath o importa
 e a correção refaz o contorno.
 
 `--apagar-resto` apaga os PNG da extração depois que tudo foi copiado e conferido sem
-problema; a pré-anotação e os metadados ficam, para escolher mais campos depois e reextraí-los
+problema; a pré-anotação e os metadados ficam, para escolher mais patches depois e reextraí-los
 do `.svs`. **Não rode o `04b` de novo depois disso:** não há mais PNG para copiar.
 
 ### 4. Correção no QuPath (o passo a passo do `LEIA.txt`)
@@ -114,7 +114,7 @@ da pasta. A anotação de cada lâmina foi encerrada com pelo menos 2.000 núcle
 
 ## Saída e próxima etapa
 
-Para cada lâmina, os pares `<campo>.png` (de `imagens/`) + `<campo>.geojson` (de
-`corrigido/`); campo sem arquivo em `corrigido/` fica de fora. Esses pares voltam ao
+Para cada lâmina, os pares `<patch>.png` (de `imagens/`) + `<patch>.geojson` (de
+`corrigido/`); patch sem arquivo em `corrigido/` fica de fora. Esses pares voltam ao
 `../2_preanotador/07_finetune_unet.py` (ajuste fino com a 9L) e seguem para a classificação
 dos núcleos: [`../4_rotulacao/`](../4_rotulacao/).

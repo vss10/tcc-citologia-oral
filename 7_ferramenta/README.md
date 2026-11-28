@@ -95,7 +95,7 @@ Exemplos:
 
 ```
 python -m ferramenta.cli D:\laminas\25N.svs --modelo cellvit_c1 --saida D:\resultados\25N --codigo 25N
-python -m ferramenta.cli campo.png --modelo unet --mpp 0.25 --saida D:\resultados\campo
+python -m ferramenta.cli patch.png --modelo unet --mpp 0.25 --saida D:\resultados\patch
 python -m ferramenta.cli --relatorio D:\resultados\25N --revisao revisao_25N.csv
 ```
 
@@ -108,31 +108,31 @@ que ela é desta análise (identificador, categoria e posição de cada núcleo)
 - **Lâmina inteira**: qualquer formato que o OpenSlide abre (.svs, .ndpi, .mrxs, .scn,
   .tif piramidal...). O arquivo tem vários GB, então é informado pelo caminho, não enviado.
   O tamanho do pixel (µm/pixel) vem dos metadados; se a lâmina não o tiver, informe-o.
-- **Imagem isolada**: png, jpg, bmp ou tif comum (um campo de microscópio, um recorte).
-  Não há metadado de tamanho do pixel: o valor é obrigatório. A imagem inteira é um campo
+- **Imagem isolada**: png, jpg, bmp ou tif comum (uma foto do microscópio, um recorte).
+  Não há metadado de tamanho do pixel: o valor é obrigatório. A imagem inteira é um patch
   só, sem triagem de fundo e placas.
 
 ## O que a ferramenta faz
 
-1. **Grade de campos.** A lâmina é dividida em campos de 240 µm de lado. Cada campo é lido
+1. **Grade de patches.** A lâmina é dividida em patches de 240 µm de lado. Cada patch é lido
    com uma margem de 8 µm em volta (240 + 2 × 8 µm = 1024 pixels a 0,25 µm/pixel, uma
-   janela do CellViT por campo).
-2. **Campos de fundo.** Numa miniatura de 4 µm/pixel, a cor do fundo da lâmina é estimada
+   janela do CellViT por patch).
+2. **Patches de fundo.** Numa miniatura de 4 µm/pixel, a cor do fundo da lâmina é estimada
    (a cor mais frequente) e cada pixel é "corado" quando a densidade óptica relativa a esse
-   fundo, `log10(fundo / pixel)`, passa de 0,10 em algum canal. O campo com menos de
+   fundo, `log10(fundo / pixel)`, passa de 0,10 em algum canal. O patch com menos de
    100 µm² corados é fundo. Medir em relação ao fundo da própria lâmina faz o critério
    funcionar com fundo branco e com o fundo azulado do scanner da 5L, que o critério da
    extração da base (saturação e distância do branco) marcava como corado por inteiro.
 3. **Placas de células** (ligado por padrão). Na mesma miniatura, a massa celular é a DO
    relativa do vermelho acima de 0,15, com fechamento e preenchimento de buracos;
-   componentes com mais de 6.000 µm² são placas, e todo campo que toca uma placa sai,
+   componentes com mais de 6.000 µm² são placas, e todo patch que toca uma placa sai,
    porque núcleos amontoados não são classificáveis. É o critério usado na seleção dos
-   campos da 5L, com a DO medida em relação ao fundo.
-4. **Modelo.** Cada campo é levado à resolução do modelo (0,25 µm/pixel no CellViT e no
+   patches da 5L, com a DO medida em relação ao fundo.
+4. **Modelo.** Cada patch é levado à resolução do modelo (0,25 µm/pixel no CellViT e no
    NuLite; 0,136905 na U-Net++) e processado em janelas com sobreposição. Dentro do
-   campo, um núcleo na emenda entre janelas é resolvido pelo método do próprio modelo
+   patch, um núcleo na emenda entre janelas é resolvido pelo método do próprio modelo
    (fusão de borda do repositório no CellViT/NuLite; média das probabilidades na U-Net++).
-   Entre campos, o núcleo pertence ao campo em que cai o seu centroide, de modo que cada
+   Entre patches, o núcleo pertence ao patch em que cai o seu centroide, de modo que cada
    núcleo é contado uma vez.
 5. **Medidas e classe.** Para cada núcleo: posição (centroide, em pixel do nível 0 e em
    µm), área (µm²), circularidade (4πA/P²), densidade óptica média do canal vermelho e a
@@ -153,8 +153,8 @@ núcleo, a média dessas probabilidades nos pixels do núcleo (vetor completo, u
   retreinar o modelo. As frequências passam a ser por mil **núcleos detectados**, e o
   resumo diz isso explicitamente.
 
-O padrão de cada modelo vem do campo `"modo_classificacao"` do seu `meta.json`
-(`"com_na"` ou `"sem_na"`, escolhido na validação; sem o campo, `com_na`). A opção da CLI
+O padrão de cada modelo vem da chave `"modo_classificacao"` do seu `meta.json`
+(`"com_na"` ou `"sem_na"`, escolhido na validação; sem a chave, `com_na`). A opção da CLI
 (`--sem-na` ou `--com-na`) e a caixa da página sobrepõem esse padrão; o resumo registra o
 modo usado e de onde ele veio.
 
@@ -171,7 +171,7 @@ o resumo traz só o total.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `relatorio_<amostra>_<AAAAMMDD-HHMM>.pdf` | Relatório da análise (A4, 1 a 2 páginas): identificação, alertas, contagem por categoria, regiões, visão geral com legenda, exemplos por categoria, revisão da galeria (quando concluída), modelo, "Como ler este relatório" e campo de assinatura em branco. Gerado ao fim de toda análise e refeito ao concluir a revisão. |
+| `relatorio_<amostra>_<AAAAMMDD-HHMM>.pdf` | Relatório da análise (A4, 1 a 2 páginas): identificação, alertas, contagem por categoria, regiões, visão geral com legenda, exemplos por categoria, revisão da galeria (quando concluída), modelo, "Como ler este relatório" e espaço para assinatura em branco. Gerado ao fim de toda análise e refeito ao concluir a revisão. |
 | `resumo.html` | O mesmo resultado da página, autocontido (estilo, ícones e imagens embutidos), com estilo de impressão. |
 | `resumo.json` | Os dados do resumo, para leitura por programa (inclui `versao` da ferramenta). |
 | `nucleos.csv` | Uma linha por núcleo, para R/Python: `id`, região (`campo_linha`, `campo_coluna`), centroide (`x_px`, `y_px` no nível 0; `x_um`, `y_um`), `area_um2`, `circularidade`, `od_media`, `classe`, `classe_nome`, `classe_id`, `prob` (pontuação do modelo) e, nos modelos que classificam, `p_<CLASSE>`. UTF-8, vírgula como separador e ponto decimal. |
@@ -193,7 +193,7 @@ CR `#9E2228`, BN `#2F63E1`, BR `#3D9B67`, MN `#E44919`; núcleo sem categoria `#
 sobre núcleo azul e magenta; nunca convive com as categorias). Sobre
 imagem, o contorno tem sempre um halo branco.
 
-Na página e no PDF, "região" é o quadrado de 240 µm da grade (no texto do TCC, "campo"); a
+Na página e no PDF, "região" é o quadrado de 240 µm da grade (nos outros README, "patch"; no texto do TCC, "patch"); a
 frequência só é mostrada com ao menos `frequencias.minimo` núcleos analisáveis (100) e
 aparece como "só indicativa" abaixo de `frequencias.indicativo` (1.000), valores do
 `config.yaml` a confirmar com o protocolo do ensaio. Abaixo do mínimo, o `resumo.json` também
@@ -230,8 +230,8 @@ As regiões analisadas são apresentadas em ordem sorteada (semente gravada em
 a contagem pode ser interrompida e retomada. Ela para ao reunir `contagem.alvo` núcleos
 analisáveis (2.000; "Não analisar", "Não é núcleo" e "Mesma célula" ficam fora da base) ou quando acabam os
 núcleos. **Concluir** grava `contagem_respostas.csv` e o PDF da contagem, com a frequência de
-cada anomalia por 1.000 núcleos analisáveis, o tempo de classificação e o campo de assinatura.
-As regiões concluídas têm todos os núcleos classificados e podem virar campos de treino (os
+cada anomalia por 1.000 núcleos analisáveis, o tempo de classificação e o espaço para assinatura.
+As regiões concluídas têm todos os núcleos classificados e podem virar patches de treino (os
 contornos são os do modelo, sem correção).
 
 ### Galeria de revisão
@@ -259,7 +259,7 @@ copia um comando que, colado no editor de scripts do QuPath (*Automate > Script 
 
 - **Fixos**, declarados em `config.yaml` (`modelos:`): a U-Net++ do pré-anotador
   (`unet`, só segmenta, ajustada a 0,136905 µm/pixel; numa lâmina de 0,2505 µm/pixel o
-  campo é ampliado 1,83 vez antes da inferência, como na pré-anotação da 5L) e os
+  patch é ampliado 1,83 vez antes da inferência, como na pré-anotação da 5L) e os
   CellViT com os pesos da PanNuke, sem ajuste (só para testar o caminho de código).
 - **Ajustados**, achados pela varredura de `pasta_modelos` (com subpastas): cada pasta com
   um `meta.json` vira um modelo com o nome da pasta.
@@ -302,16 +302,16 @@ Recarregue a página (ou rode `--listar-modelos`): o modelo aparece na lista.
 
 - `cellvit.janelas_por_lote`: janelas por passada na GPU (1 cabe em 4 GB).
 - `cellvit.janela_px`: 1024 é a janela do repositório e a única que o CellViT-SAM-H aceita.
-  Numa GPU de 4 GB, o CellViT-256 em fp32 só cabe com 512 (mais janelas por campo, mesma
+  Numa GPU de 4 GB, o CellViT-256 em fp32 só cabe com 512 (mais janelas por patch, mesma
   fusão de borda); no config deste notebook ele está assim. O NuLite com 512 não foi testado.
 - Precisão mista: segue o checkpoint, como o repositório. Nas GTX 16xx o fp16 produz NaN;
   a ferramenta detecta, refaz a passada em fp32 e registra o aviso no resumo.
 - `unet.janela` e `unet.passo` (256 e 128, os da pré-anotação): a U-Net++ é lenta numa
-  lâmina de 0,2505 µm/pixel, porque o campo é ampliado 1,83 vez.
+  lâmina de 0,2505 µm/pixel, porque o patch é ampliado 1,83 vez.
 
 Tempos medidos no notebook do autor (GTX 1650, 4 GB), lâmina 25N (Aperio, 0,2505 µm/pixel,
-14.160 campos na grade, 11.548 analisáveis): miniatura e triagem, 15 a 30 s; U-Net++,
-cerca de 4,2 s por campo; CellViT-256 em fp32 com janela de 512, cerca de 8,6 s por campo.
+14.160 patches na grade, 11.548 analisáveis): miniatura e triagem, 15 a 30 s; U-Net++,
+cerca de 4,2 s por patch; CellViT-256 em fp32 com janela de 512, cerca de 8,6 s por patch.
 Uma lâmina inteira nessa máquina levaria, portanto, de 13 a 27 horas; a GPU do laboratório
 decide o tempo real.
 
@@ -322,13 +322,13 @@ decide o tempo real.
   comparável ao de anomalias verdadeiras. Por isso a galeria.
 - Os limiares de fundo e de placa foram calibrados em poucas lâminas (9L, 5L e 25N, de dois
   scanners). Em lâmina de outro equipamento, confira `miniatura.jpg` antes de confiar na
-  contagem de campos.
-- Campos que tocam uma placa saem inteiros, inclusive as células soltas que eles tenham.
+  contagem de patches.
+- Patches que tocam uma placa saem inteiros, inclusive as células soltas que eles tenham.
 - A U-Net++ e os modelos da PanNuke não classificam. Os modelos zero-shot da PanNuke quase
   não detectam núcleos nesta coloração (Feulgen + Fast Green).
 - Os filtros da U-Net++ são os da pré-anotação, calibrados na 9L. O de densidade óptica
   mínima (0,40 no canal vermelho) elimina núcleos mais pálidos de outras lâminas: na 25N,
-  a U-Net++ encontra os núcleos, mas o filtro descarta a maioria (em três campos, 43 de 49).
+  a U-Net++ encontra os núcleos, mas o filtro descarta a maioria (em três patches, 43 de 49).
   `unet.od_min` pode ser baixado no `config.yaml`, ciente de que isso deixa passar detrito.
 - O modelo só de contagem (U-Net++) foi calibrado nas lâminas do estudo e pode deixar de
   contar núcleos pálidos em outras lâminas (filtro `unet.od_min`). O alerta "Poucos núcleos

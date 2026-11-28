@@ -11,17 +11,17 @@ previsões, `meta.json`) estão em [`../docs/DESENHO.md`](../docs/DESENHO.md).
 | c1 | 9L + 13NF | 5L (outro scanner) |
 | c2 | 9L + 5L | 13NF |
 
-A validação são 20 % dos campos de cada lâmina de treino, sorteados com semente 42, e serve
+A validação são 20 % dos patches de cada lâmina de treino, sorteados com semente 42, e serve
 só para a parada antecipada, a escolha da época e a escolha do modo. A lâmina de teste não
 entra em nenhuma decisão.
 
 | Arquivo | O que faz |
 |---|---|
-| `preparar_dados.py` | converte os campos anotados para o formato de treino dos repositórios (0,25 µm/pixel, recortes de 256 px, mapas de instância, de tipo e de distância), faz a divisão e confere as contagens |
+| `preparar_dados.py` | converte os patches anotados para o formato de treino dos repositórios (0,25 µm/pixel, recortes de 256 px, mapas de instância, de tipo e de distância), faz a divisão e confere as contagens |
 | `verificar_ambiente.py` | confere se o ambiente tem o que o treino precisa e imprime o `pip install` exato do que faltar |
 | `verificar_carga.py` | confere que os pesos da PanNuke carregam no modelo com 9 classes (só a última camada do ramo de classificação e a cabeça de tecido nascem do zero) |
 | `treinar.py` | lançador do treino: usa o código de treino do próprio repositório (modelo, perdas, aumentos, otimizador) e troca só o necessário para as nossas classes e para o Windows |
-| `inferir_teste.py` | inferência nos campos inteiros de validação ou de teste (também no modo zero-shot) |
+| `inferir_teste.py` | inferência nos patches inteiros de validação ou de teste (também no modo zero-shot) |
 | `avaliar_classificacao.py` | métricas de classificação; na validação, compara os modos com e sem NA e grava a escolha no `meta.json` |
 | `metricas_inst.py`, `comum_treino.py` | funções comuns |
 | `configs/` | hiperparâmetros de cada modelo (`cellvit_sam_h.yaml`, `nulite_h.yaml`; os `*_teste.yaml` são versões pequenas para testar o código numa GPU de 4 GB) |
@@ -43,7 +43,7 @@ $T\
   repos\NuLite\                  github.com/CosmoIknosLab/NuLite (commit 665188b)
   pesos\CellViT-SAM-H-x40.pth    pesos da PanNuke (links no README de cada repositório)
   pesos\NuLite-H-Weights.pth
-  dados\patches_9L\  patches_13NF\  patches_5L\      <campo>.png + <campo>.geojson
+  dados\patches_9L\  patches_13NF\  patches_5L\      <patch>.png + <patch>.geojson
   dados\rotulos\rotulos_9L.csv  rotulos_13NF.csv  rotulos_5L.csv    (saída do 4_rotulacao/06c)
   resultados\                    criada pelos scripts
 ```
@@ -158,12 +158,12 @@ O que conferir no `treino.log` depois da primeira época:
 | `ja tem treino em andamento` | faltou `--retomar` |
 | `GPU sem memoria no meio da epoca` | o comando que o log sugere (`--retomar --lote 8 --acumulacao 2`) |
 | `perda nao finita em 20 lotes` | GPU sem fp16 confiável (as GTX 16xx dão NaN em fp16): `--fp32`, que leva cerca de 2× mais |
-| `CUDA out of memory` no `inferir_teste.py` | `--tiles-por-lote 1` (mesmo resultado, um tile de 1024 px por vez; retoma do campo onde parou) |
+| `CUDA out of memory` no `inferir_teste.py` | `--tiles-por-lote 1` (mesmo resultado, um tile de 1024 px por vez; retoma do patch onde parou) |
 
 ## 3. Escolha do modo na validação e avaliação no teste
 
 O modo **com NA** trata o NA como classe prevista; o modo **sem NA** atribui a maior
-probabilidade excluído o NA. A escolha é feita **só nos campos de validação**, e o teste é
+probabilidade excluído o NA. A escolha é feita **só nos patches de validação**, e o teste é
 avaliado uma vez, no modo escolhido.
 
 A métrica é o F1-macro das classes analisáveis (OA e anomalias com ao menos 10 núcleos na
@@ -188,7 +188,7 @@ O `avaliar_classificacao.py` do teste recusa rodar se o `meta.json` ainda não t
 
 ## 4. Estágio A nas lâminas de teste
 
-São os mesmos checkpoints da PanNuke, sem ajuste, aplicados nos campos já preparados. A
+São os mesmos checkpoints da PanNuke, sem ajuste, aplicados nos patches já preparados. A
 classe da PanNuke é ignorada (`classe: null`).
 
 ```powershell
@@ -266,5 +266,5 @@ O `checkpoints\model_best.pth` é o que a inferência e a ferramenta usam; o
 copie a pasta da execução (com o `meta.json` e o `model_best.pth`) para a `pasta_modelos` do
 `config_local.yaml` da ferramenta (ver [`../7_ferramenta/README.md`](../7_ferramenta/README.md)).
 
-A opção `--fracao` do `preparar_dados.py` gera um treino com parte dos campos, para uma curva
+A opção `--fracao` do `preparar_dados.py` gera um treino com parte dos patches, para uma curva
 de aprendizado. Não foi usada nos resultados do trabalho.

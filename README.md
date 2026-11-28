@@ -18,6 +18,10 @@ O trabalho tem três partes:
 > contém apenas código. Nenhuma imagem, rótulo, peso treinado ou resultado está incluído.
 > As instruções permitem repetir o procedimento com outras lâminas.
 
+Neste repositório, **patch** é cada imagem quadrada recortada da lâmina, de cerca de 280 µm de
+lado (2048 × 2048 px na 9L e na 13NF; 1120 × 1120 px na 5L). No texto do TCC, o mesmo recorte
+é chamado de "campo".
+
 ## Etapas e pastas
 
 Cada pasta numerada é uma etapa, na ordem em que foram feitas. Cada uma tem um `README.md`
@@ -25,9 +29,9 @@ com o que cada script faz, as entradas, as saídas e os comandos usados.
 
 | Pasta | Etapa | O que tem |
 |---|---|---|
-| [`1_extracao_de_campos/`](1_extracao_de_campos/) | Triagem e extração | indicador de celularidade das lâminas, extração dos campos de 280 µm na resolução nativa, triagem de placas de células |
-| [`2_preanotador/`](2_preanotador/) | Pré-anotação | treino da U-Net++ na base pública, pré-anotação dos campos, reajuste com as correções |
-| [`3_correcao_qupath/`](3_correcao_qupath/) | Seleção e correção | escolha dos campos a anotar e scripts do QuPath para importar, corrigir e exportar os contornos |
+| [`1_extracao_de_patches/`](1_extracao_de_patches/) | Triagem e extração | indicador de celularidade das lâminas, extração dos patches de 280 µm na resolução nativa, triagem de placas de células |
+| [`2_preanotador/`](2_preanotador/) | Pré-anotação | treino da U-Net++ na base pública, pré-anotação dos patches, reajuste com as correções |
+| [`3_correcao_qupath/`](3_correcao_qupath/) | Seleção e correção | escolha dos patches a anotar e scripts do QuPath para importar, corrigir e exportar os contornos |
 | [`4_rotulacao/`](4_rotulacao/) | Rotulação pelas especialistas | lotes HTML autocontidos para classificar os núcleos, consolidação das respostas e pacote de rótulos |
 | [`5_estagio_a_zero_shot/`](5_estagio_a_zero_shot/) | Estágio A | modelos da PanNuke sem ajuste e o avaliador de segmentação (`09`) |
 | [`6_estagio_b_ajuste_fino/`](6_estagio_b_ajuste_fino/) | Estágio B | preparação dos dados, ajuste fino, escolha do modo de classificação, teste |
@@ -37,7 +41,7 @@ com o que cada script faz, as entradas, as saídas e os comandos usados.
 
 ```mermaid
 flowchart LR
-    A[Lâmina .svs] --> B[1. Triagem e extração<br/>campos de 280 µm]
+    A[Lâmina .svs] --> B[1. Triagem e extração<br/>patches de 280 µm]
     B --> C[2. Pré-anotação<br/>U-Net++]
     C --> D[3. Correção<br/>no QuPath]
     D -->|correções| C
@@ -51,8 +55,8 @@ flowchart LR
 ## Protocolo, em resumo
 
 1. **Triagem e extração.** Lâminas com baixa celularidade são descartadas por um indicador
-   medido numa versão de baixa resolução. Os campos de cerca de 280 µm são extraídos sem
-   sobreposição e na resolução nativa do scanner. Na 5L, os campos que tocam placas de
+   medido numa versão de baixa resolução. Os patches de cerca de 280 µm são extraídos sem
+   sobreposição e na resolução nativa do scanner. Na 5L, os patches que tocam placas de
    células são excluídos.
 2. **Pré-anotação.** Uma U-Net++ (EfficientNet-B1), treinada na base pública de Jain et al.
    (2025), propõe os contornos. Filtros de área, citoplasma, circularidade e densidade óptica
@@ -72,7 +76,7 @@ flowchart LR
 7. **Ferramenta**, com o modelo escolhido: o de maior F1 de detecção ou, em caso de empate
    (diferença menor que 0,02), o mais rápido.
 
-| Lâmina | µm/pixel | Campos anotados | Núcleos |
+| Lâmina | µm/pixel | Patches anotados | Núcleos |
 |---|---|---|---|
 | 9L | 0,136905 | 1.050 | 2.009 |
 | 13NF | 0,136905 | 323 | 2.176 |

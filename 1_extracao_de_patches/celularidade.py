@@ -8,7 +8,7 @@ lâminas de 0,136905 µm/pixel), a área dos pixels com cor de núcleo:
 e a devolve em mm². Leva poucos segundos por lâmina e evita uma noite de extração e
 pré-anotação numa lâmina pobre. É um indicador aproximado, não calibrado contra contagens, e
 não mede qualidade: uma lâmina rica pode ter foco ou coloração ruins. Antes de extrair, abra
-alguns campos em resolução plena.
+alguns patches em resolução plena.
 
 A área fora da região digitalizada (transparente no OpenSlide) é tratada como fundo branco.
 

@@ -37,7 +37,7 @@ de 0).
 | 6 | OA | Outras / normal |
 | 7 | NA | Não analisar (núcleo cortado na borda, desfocado, sobreposto, imagem inadequada ou objeto que não é núcleo) |
 | 8 | CL | Cariólise |
-| 9 | OA | Outras com descrição: abre um campo de texto, que vai para a coluna `observacao` |
+| 9 | OA | Outras com descrição: abre uma caixa de texto, que vai para a coluna `observacao` |
 
 O texto completo de cada critério está na lista `CLASSES` do `05c` e aparece no painel de
 critérios do lote. A cariólise foi acrescentada depois dos lotes da 9L e ficou por último
@@ -50,8 +50,8 @@ para não mudar as teclas 1 a 7. Os índices numéricos usados pelos modelos est
 - Um núcleo por vez: imagem de 80 µm ao redor do núcleo, com o contorno desenhado por cima
   em SVG (não gravado na imagem). **Espaço** oculta ou mostra o contorno; **C** alterna para
   a vizinhança de 260 µm. A cada núcleo novo a tela volta à janela de 80 µm com contorno,
-  para que se saiba qual é o núcleo-alvo. Abaixo da imagem aparecem a largura do campo em µm
-  e o nome do campo.
+  para que se saiba qual é o núcleo-alvo. Abaixo da imagem aparecem a largura da janela em µm
+  e o nome do patch.
 - **1 a 9** (ou clique no botão) registram a classe e avançam; **Backspace** volta um item;
   **H** abre o painel com os critérios de todas as classes (o critério também aparece ao
   passar o mouse sobre o botão).
@@ -66,7 +66,7 @@ para não mudar as teclas 1 a 7. Os índices numéricos usados pelos modelos est
 Os tamanhos das janelas estão em micrômetros e são convertidos em pixels pelo `--mpp`, de
 modo que lâminas de resoluções diferentes aparecem com o mesmo aumento. Cada recorte é
 redimensionado para 440 px e embutido como JPEG (qualidade 84). Quando a janela passa da
-borda do campo, a falta é preenchida com cor neutra de fundo, nunca espelhada (o espelho
+borda do patch, a falta é preenchida com cor neutra de fundo, nunca espelhada (o espelho
 fabricaria uma célula falsa ao lado da verdadeira).
 
 ## Como foi usado neste trabalho
@@ -128,11 +128,11 @@ Layout de trabalho (mesmo de `docs/DESENHO.md`):
 
 ## Observações do código
 
-- Campos sem núcleo (geojson vazio) não geram itens. O número de lotes é
+- Patches sem núcleo (geojson vazio) não geram itens. O número de lotes é
   `round(núcleos / --por-lote)`; o último fica com a sobra.
-- `--semente` (padrão 0) fixa o embaralhamento. `--anonimizar` troca o nome do campo exibido
+- `--semente` (padrão 0) fixa o embaralhamento. `--anonimizar` troca o nome do patch exibido
   por um código (`P-0001`, ...); só faz sentido quando um lote mistura lâminas de grupos
-  clínicos diferentes, porque o nome do campo revela a lâmina.
+  clínicos diferentes, porque o nome do patch revela a lâmina.
 - A chave do progresso inclui a lâmina porque, em `file://`, o Chrome compartilha o
   `localStorage` entre todos os arquivos locais.
 - `06b` lê `--respostas` recursivamente e aceita `respostas_lote_NN.csv` e

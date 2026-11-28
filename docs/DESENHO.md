@@ -7,14 +7,14 @@ código de cada parte lê `comum/classes.json`; não repita esses valores em out
 
 Cada lâmina tem uma pasta com pares `<patch>.png` + `<patch>.geojson`, de mesmo nome:
 
-| Lâmina | Pasta (layout de trabalho) | Campos | Núcleos | Tamanho do png | µm/pixel |
+| Lâmina | Pasta (layout de trabalho) | Patches | Núcleos | Tamanho do png | µm/pixel |
 |---|---|---|---|---|---|
 | 9L   | `dados/dataset_9L/patches_9L`     | 1.050 | 2.009 | 2048 × 2048 | 0,136905 |
 | 13NF | `dados/dataset_13NF/patches_13NF` | 323   | 2.176 | 2048 × 2048 | 0,136905 |
 | 5L   | `dados/dataset_5L/patches_5L`     | 183   | 2.580 | 1120 × 1120 | 0,2505 |
 
 - O geojson é uma FeatureCollection; cada Feature é um Polygon de um núcleo, em
-  coordenadas de pixel do próprio png. Campo sem núcleo = FeatureCollection vazia (dado
+  coordenadas de pixel do próprio png. Patch sem núcleo = FeatureCollection vazia (dado
   válido: mede falso positivo).
 - A classe de cada núcleo vem de `rotulos_<L>.csv` (pacote `dados/rotulos_para_kaggle`,
   gerado por `4_rotulacao/06c_rotulos_para_kaggle.py`). A chave é
@@ -25,7 +25,7 @@ Cada lâmina tem uma pasta com pares `<patch>.png` + `<patch>.geojson`, de mesmo
 
 ## Resolução
 
-Todos os modelos recebem 0,25 µm/pixel, a resolução da PanNuke. Na 9L e na 13NF o campo é
+Todos os modelos recebem 0,25 µm/pixel, a resolução da PanNuke. Na 9L e na 13NF o patch é
 reduzido de 2048 para 1122 px com `cv2.INTER_AREA`; a 5L (0,2505) entra sem
 reamostragem. Máscaras: rasterize os polígonos já na escala de destino (coordenadas
 multiplicadas pelo fator), em vez de redimensionar uma máscara pronta; se precisar
@@ -57,7 +57,7 @@ ao quadro do png original (fator 2048/1122 na 9L e na 13NF; 1 na 5L).
 | c2 | 9L + 5L   | 13NF | lâmina nova, do mesmo scanner da 9L |
 
 - A 9L fica sempre no treino (o pré-anotador foi ajustado nela; ver o texto do TCC).
-- Validação: 20 % dos campos de cada lâmina de treino, sorteados por lâmina com semente
+- Validação: 20 % dos patches de cada lâmina de treino, sorteados por lâmina com semente
   42; usada só para parada antecipada e escolha da época. A lâmina de teste não entra em
   nenhuma decisão.
 - Ordem de prioridade se o tempo de GPU acabar: c1 antes de c2; NuLite antes de CellViT
@@ -84,7 +84,7 @@ fundo, é o fundo é descartada, como no repositório. No modo sem NA, a classe 
 média excluídos o fundo e o NA. As probabilidades médias de todas as classes ficam
 guardadas, para que os dois modos saiam da mesma inferência.
 
-A escolha entre os modos é feita nos campos de validação (F1 médio das classes
+A escolha entre os modos é feita nos patches de validação (F1 médio das classes
 analisáveis com ao menos 10 exemplos) e gravada no `meta.json` da execução como
 `"modo_classificacao": "com_na" | "sem_na"`; a ferramenta usa esse valor como padrão.
 
