@@ -1,0 +1,31 @@
+# Extracao em resolucao NATIVA do scanner, sem reamostragem.
+#
+# A 5L veio de outro scanner (Aperio SS50375, 40x): 0.2505 um/px, contra
+# 0.136905 das laminas anteriores. patch_size 1120 px = 280.6 um de lado, o
+# mesmo campo dos patches de 2048 px a 0.136905 (280.4 um). Reamostrar para
+# 0.136905 (se for preciso) fica para depois: nativo nao perde informacao.
+#
+# Fundo azulado (mediana RGB 225,235,237 na miniatura): fica abaixo do
+# white_threshold 245, entao quase todo campo conta como tecido. A lamina e
+# coberta de celulas de ponta a ponta, entao isso so custa tempo.
+#
+# target_mpp == slide_mpp  =>  scale = 1.0, read_size0 = patch_size, sem resize.
+# Caminhos: passe --wsi e --output na linha de comando (ou edite as duas linhas abaixo).
+wsi_path: EDITE_OU_USE_--wsi/5L.svs
+output_path: EDITE_OU_USE_--output
+
+patch_size: 1120
+target_mpp: 0.2505
+slide_mpp: 0.2505
+
+# mesmos criterios de fundo da extracao anterior
+thumbnail_max_size: 8192
+thumbnail_min_color_fraction: 0.00002
+min_foreground_fraction: 0.00025
+min_dark_fraction: 0.00002
+saturation_threshold: 12
+white_threshold: 245
+dark_threshold: 210
+
+qc_patch_size: 256
+overwrite: false
