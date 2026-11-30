@@ -247,7 +247,7 @@ def montar_resumo(fonte, spec, modelo, nome_modelo, classes, ref_classes, nucleo
             e_anom = v["codigo"] in ref_classes["anomalias"]
             por_classe.append({"codigo": v["codigo"], "nome": A.nome_categoria(v["codigo"]), "n": n,
                                "anomalia": e_anom,
-                               "por_mil": round(1000 * n / base, 2) if (e_anom and base) else None})
+                               "por_mil": round(1000 * n / base, 4) if (e_anom and base) else None})
         base_txt = ("todos os núcleos detectados: a categoria “Não analisar” não foi usada nesta análise"
                     if sem_na else "núcleos analisáveis (total menos os classificados como “Não analisar”)")
         base_freq = total if sem_na else base

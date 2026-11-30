@@ -162,7 +162,7 @@ def resumir(resumo, itens, rev, minimo=100):
                 "codigo": k["codigo"], "candidatos": k["n"], "exibidos": d["exibidos"],
                 "revisados": d["revisados"], "confirmados": d["sim"], "nao_confirmados": d["nao"],
                 "completa": completa,
-                "por_mil": round(1000 * d["sim"] / base, 2) if (completa and base and base >= minimo) else None})
+                "por_mil": round(1000 * d["sim"] / base, 4) if (completa and base and base >= minimo) else None})
         d = por_cls.get("NA")
         if d:
             out["na"] = {"exibidos": d["exibidos"], "revisados": d["revisados"], "confirmados": d["sim"],
