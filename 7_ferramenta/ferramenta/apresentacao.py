@@ -31,7 +31,7 @@ COR_REGIAO = (14, 111, 132)          # primária (petróleo): regiões analisada
 COR_AGLOMERADO = (102, 112, 133)     # cinza: aglomerados excluídos
 
 OBS_FIXAS = {"BN": "conta núcleos: cada célula binucleada pode contar 2",
-             "MN": "conta cada micronúcleo, não células micronucleadas"}
+             "MN": "conta células micronucleadas: a classe fica no núcleo principal"}
 TEXTO_ANALISAVEL = ("Núcleo analisável é todo núcleo detectado que o modelo não classificou como "
                     "“Não analisar”, categoria que reúne células muito sobrepostas ou deformadas, núcleos "
                     "desfocados ou cortados e objetos que não são núcleos. A frequência de cada categoria é "
@@ -188,10 +188,9 @@ def titulo_analise(r):
 def tipo_entrada(r):
     e = r["entrada"]
     if e_lamina(r) or e.get("tipo") == "lâmina":
-        fab = e.get("formato")
-        from .entrada import FABRICANTES
-        fab = FABRICANTES.get(str(fab).lower(), fab) if fab and fab != "?" else None
-        return f"Lâmina digitalizada ({fab})" if fab else "Lâmina digitalizada"
+        # O formato do arquivo (ex.: .svs, criado pela Aperio) não identifica o scanner: arquivos de
+        # outros equipamentos também são gravados nele. Por isso o fabricante não é mostrado aqui.
+        return "Lâmina digitalizada"
     return "Imagem isolada"
 
 
