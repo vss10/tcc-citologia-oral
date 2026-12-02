@@ -1,9 +1,9 @@
 # Segmentação, contagem e classificação de núcleos em citologia oral
 
-Código do Projeto de Graduação *Segmentação, Contagem e Classificação de Núcleos Celulares
-de Imagens de Citologia Oral Usando Aprendizado Profundo* (Engenharia de Computação, UFES,
-2026), de Victor Soares Setubal Wingler Lucas, sob orientação do Prof. Dr.-Ing. Renato A.
-Krohling.
+Código do Projeto de Graduação *Ferramenta Baseada em Aprendizado Profundo para Segmentação,
+Contagem e Classificação de Núcleos Celulares em Imagens de Citologia Oral* (Engenharia de
+Computação, UFES, 2026), de Victor Soares Setubal Wingler Lucas, sob orientação do
+Prof. Dr.-Ing. Renato A. Krohling.
 
 O trabalho tem três partes:
 - constrói uma base anotada de citologia oral esfoliativa: lâminas coradas por Feulgen e
@@ -19,8 +19,7 @@ O trabalho tem três partes:
 > As instruções permitem repetir o procedimento com outras lâminas.
 
 Neste repositório, **patch** é cada imagem quadrada recortada da lâmina, de cerca de 280 µm de
-lado (2048 × 2048 px na 9L e na 13NF; 1120 × 1120 px na 5L). No texto do TCC, o mesmo recorte
-é chamado de "campo".
+lado (2048 × 2048 px na 9L e na 13NF; 1120 × 1120 px na 5L).
 
 ## Etapas e pastas
 
@@ -121,6 +120,6 @@ as lâminas, as imagens e os rótulos não fazem parte do repositório.
 
 ## Como citar
 
-LUCAS, V. S. S. W. *Segmentação, Contagem e Classificação de Núcleos Celulares de Imagens
-de Citologia Oral Usando Aprendizado Profundo*. Projeto de Graduação (Engenharia de
-Computação), Universidade Federal do Espírito Santo, Vitória, 2026.
+LUCAS, V. S. S. W. *Ferramenta Baseada em Aprendizado Profundo para Segmentação, Contagem e
+Classificação de Núcleos Celulares em Imagens de Citologia Oral*. Projeto de Graduação
+(Engenharia de Computação), Universidade Federal do Espírito Santo, Vitória, 2026.
